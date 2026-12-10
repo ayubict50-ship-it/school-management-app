@@ -171,7 +171,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     return cleaned.isEmpty ? 'default_school' : cleaned;
   }
 
-  CollectionReference> get _studentsCollection {
+  CollectionReference get _studentsCollection {
     return FirebaseFirestore.instance
         .collection('schools')
         .doc(_schoolDocId)
@@ -180,7 +180,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         .collection('students');
   }
 
-  DocumentReference> get _schoolMetaDoc {
+ DocumentReference get _schoolMetaDoc {
     return FirebaseFirestore.instance.collection('schools').doc(_schoolDocId);
   }
 
@@ -738,7 +738,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             ),
           ),
           Expanded(
-            child: StreamBuilder<QuerySnapshot>>(
+         child: StreamBuilder(
               stream: _studentsCollection.snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
