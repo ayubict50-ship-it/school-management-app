@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "858456858991",
+    "project_id": "school-management-app-f63d9",
+    "storage_bucket": "school-management-app-f63d9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:858456858991:android:d7f319b074d8e951c6489a",
+        "android_client_info": {
+          "package_name": "com.example.school_management_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA48XwR76LuFAhycejsJHB9gFEfq3vx3aI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
