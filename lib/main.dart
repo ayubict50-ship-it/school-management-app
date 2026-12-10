@@ -180,7 +180,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         .collection('students');
   }
 
- DocumentReference get _schoolMetaDoc {
+  DocumentReference get _schoolMetaDoc {
     return FirebaseFirestore.instance.collection('schools').doc(_schoolDocId);
   }
 
@@ -194,7 +194,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     try {
       final snap = await _schoolMetaDoc.get();
       if (snap.exists && snap.data() != null) {
-        final data = snap.data()!;
+        final data = snap.data()! as Map<String, dynamic>;
         if (!mounted) return;
         setState(() {
           if ((data['schoolName'] ?? '').toString().trim().isNotEmpty) {
@@ -738,7 +738,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             ),
           ),
           Expanded(
-         child: StreamBuilder(
+            child: StreamBuilder(
               stream: _studentsCollection.snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -750,8 +750,9 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                final students = (snapshot.data?.docs ?? [])
-                    .map((doc) => StudentRecord.fromDoc(doc))
+                final docs = snapshot.data?.docs ?? [];
+                final students = docs
+                    .map((doc) => StudentRecord.fromDoc(doc as DocumentSnapshot))
                     .toList();
 
                 return _selectedIndex == 0
