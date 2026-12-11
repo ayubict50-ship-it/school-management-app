@@ -47,6 +47,13 @@ const List<String> kReligionSubjects = [
   'খ্রিস্ট ধর্ম ও নৈতিক শিক্ষা',
 ];
 
+const String kCombinedPrimarySubjectLabel =
+    'চারু ও কারুকলা, ধর্ম ও নৈতিক শিক্ষা ও পরিবেশ পরিচিতি';
+
+bool isJuniorPrimaryClass(String className) {
+  return className == 'প্রথম শ্রেণি' || className == 'দ্বিতীয় শ্রেণি';
+}
+
 class StudentRecord {
   final String id;
   String roll;
@@ -65,6 +72,7 @@ class StudentRecord {
   int bgs;
   int religionMarks;
   int arts;
+  int combinedPrimaryMarks;
 
   StudentRecord({
     required this.id,
@@ -84,13 +92,25 @@ class StudentRecord {
     required this.bgs,
     required this.religionMarks,
     required this.arts,
+    required this.combinedPrimaryMarks,
   });
 
-  int get totalMarks =>
-      bangla + english + math + science + bgs + religionMarks + arts;
+  int totalMarksForClass(String className) {
+    if (isJuniorPrimaryClass(className)) {
+      return bangla + english + math + combinedPrimaryMarks;
+    }
+    return bangla + english + math + science + bgs + religionMarks + arts;
+  }
 
-  int get failCount {
+  int failCountForClass(String className) {
     int count = 0;
+    if (isJuniorPrimaryClass(className)) {
+      if (bangla < 35) count++;
+      if (english < 35) count++;
+      if (math < 35) count++;
+      if (combinedPrimaryMarks < 35) count++;
+      return count;
+    }
     if (bangla < 35) count++;
     if (english < 35) count++;
     if (math < 35) count++;
@@ -101,30 +121,6 @@ class StudentRecord {
     return count;
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'roll': roll,
-      'name': name,
-      'fatherName': fatherName,
-      'motherName': motherName,
-      'phone': phone,
-      'dateOfBirth': dateOfBirth,
-      'gender': gender,
-      'address': address,
-      'religionSubject': religionSubject,
-      'bangla': bangla,
-      'english': english,
-      'math': math,
-      'science': science,
-      'bgs': bgs,
-      'religionMarks': religionMarks,
-      'arts': arts,
-      'totalMarks': totalMarks,
-      'failCount': failCount,
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-  }
-
   static int _toInt(dynamic val) {
     if (val is int) return val;
     return int.tryParse('${val ?? 0}') ?? 0;
@@ -133,6 +129,13 @@ class StudentRecord {
   factory StudentRecord.fromDoc(DocumentSnapshot doc) {
     final data = (doc.data() as Map<String, dynamic>?) ?? {};
     final rel = (data['religionSubject'] ?? kReligionSubjects.first).toString();
+    final fallbackCombined = _toInt(data['arts']) +
+        _toInt(data['religionMarks']) +
+        _toInt(data['bgs']);
+    final combinedVal = data.containsKey('combinedPrimaryMarks')
+        ? _toInt(data['combinedPrimaryMarks'])
+        : fallbackCombined;
+
     return StudentRecord(
       id: doc.id,
       roll: (data['roll'] ?? '').toString(),
@@ -152,6 +155,7 @@ class StudentRecord {
       bgs: _toInt(data['bgs']),
       religionMarks: _toInt(data['religionMarks']),
       arts: _toInt(data['arts']),
+      combinedPrimaryMarks: combinedVal,
     );
   }
 }
@@ -199,11 +203,6 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         .collection('students');
   }
 
-  DocumentReference? get _schoolMetaDoc {
-    if (_schoolDocId == null || _schoolDocId!.isEmpty) return null;
-    return FirebaseFirestore.instance.collection('schools').doc(_schoolDocId);
-  }
-
   DocumentReference get _userProfileDoc {
     return FirebaseFirestore.instance.collection('users').doc(widget.user.uid);
   }
@@ -249,7 +248,8 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
 
         if (schoolSnap.exists && schoolSnap.data() != null) {
           final schoolData = schoolSnap.data()! as Map<String, dynamic>;
-          final docSchoolName = (schoolData['schoolName'] ?? '').toString().trim();
+          final docSchoolName =
+              (schoolData['schoolName'] ?? '').toString().trim();
           final docExamName = (schoolData['examName'] ?? '').toString().trim();
           if (docSchoolName.isNotEmpty) finalSchoolName = docSchoolName;
           if (docExamName.isNotEmpty) finalExamName = docExamName;
@@ -319,11 +319,15 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
   List<StudentRecord> _sortMeritList(List<StudentRecord> list) {
     final sorted = List<StudentRecord>.from(list);
     sorted.sort((a, b) {
-      if (a.failCount != b.failCount) {
-        return a.failCount.compareTo(b.failCount);
+      final failA = a.failCountForClass(_selectedClass);
+      final failB = b.failCountForClass(_selectedClass);
+      if (failA != failB) {
+        return failA.compareTo(failB);
       }
-      if (b.totalMarks != a.totalMarks) {
-        return b.totalMarks.compareTo(a.totalMarks);
+      final totalA = a.totalMarksForClass(_selectedClass);
+      final totalB = b.totalMarksForClass(_selectedClass);
+      if (totalB != totalA) {
+        return totalB.compareTo(totalA);
       }
       final rollA = int.tryParse(a.roll) ?? 999999;
       final rollB = int.tryParse(b.roll) ?? 999999;
@@ -382,7 +386,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
               await _saveSchoolAndLinkUser(
                 schoolName: newSchool,
                 examName: newExam,
-                existingDocId: _schoolDocId == null ? null : _schoolDocId,
+                existingDocId: _schoolDocId,
               );
               if (context.mounted) Navigator.pop(context);
             },
@@ -397,6 +401,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     final col = _studentsCollection;
     if (col == null) return;
 
+    final isJunior = isJuniorPrimaryClass(_selectedClass);
     final rollCtrl = TextEditingController(text: existingStudent?.roll ?? '');
     final nameCtrl = TextEditingController(text: existingStudent?.name ?? '');
     final fatherCtrl =
@@ -444,24 +449,26 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     }
                   },
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'ধর্মীয় বিষয় নির্বাচন (একটি সিলেক্ট করলে বাকিগুলো অমিট হবে):',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
-                ...kReligionSubjects.map(
-                  (subj) => CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(subj, style: const TextStyle(fontSize: 13)),
-                    value: selectedReligion == subj,
-                    onChanged: (checked) {
-                      if (checked == true) {
-                        setDialogState(() => selectedReligion = subj);
-                      }
-                    },
+                if (!isJunior) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'ধর্মীয় বিষয় নির্বাচন (একটি সিলেক্ট করলে বাকিগুলো অমিট হবে):',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
-                ),
+                  ...kReligionSubjects.map(
+                    (subj) => CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(subj, style: const TextStyle(fontSize: 13)),
+                      value: selectedReligion == subj,
+                      onChanged: (checked) {
+                        if (checked == true) {
+                          setDialogState(() => selectedReligion = subj);
+                        }
+                      },
+                    ),
+                  ),
+                ],
                 _textField(addressCtrl, 'ঠিকানা'),
               ],
             ),
@@ -474,6 +481,35 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             ElevatedButton(
               onPressed: () async {
                 if (nameCtrl.text.trim().isEmpty) return;
+                final b = existingStudent?.bangla ?? 0;
+                final e = existingStudent?.english ?? 0;
+                final m = existingStudent?.math ?? 0;
+                final sc = existingStudent?.science ?? 0;
+                final bg = existingStudent?.bgs ?? 0;
+                final rm = existingStudent?.religionMarks ?? 0;
+                final a = existingStudent?.arts ?? 0;
+                final comb = existingStudent?.combinedPrimaryMarks ?? 0;
+
+                final total = isJunior
+                    ? (b + e + m + comb)
+                    : (b + e + m + sc + bg + rm + a);
+
+                int fails = 0;
+                if (isJunior) {
+                  if (b < 35) fails++;
+                  if (e < 35) fails++;
+                  if (m < 35) fails++;
+                  if (comb < 35) fails++;
+                } else {
+                  if (b < 35) fails++;
+                  if (e < 35) fails++;
+                  if (m < 35) fails++;
+                  if (sc < 35) fails++;
+                  if (bg < 35) fails++;
+                  if (rm < 35) fails++;
+                  if (a < 35) fails++;
+                }
+
                 final dataMap = {
                   'roll': rollCtrl.text.trim(),
                   'name': nameCtrl.text.trim(),
@@ -484,15 +520,16 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                   'gender': selectedGender,
                   'address': addressCtrl.text.trim(),
                   'religionSubject': selectedReligion,
-                  'bangla': existingStudent?.bangla ?? 0,
-                  'english': existingStudent?.english ?? 0,
-                  'math': existingStudent?.math ?? 0,
-                  'science': existingStudent?.science ?? 0,
-                  'bgs': existingStudent?.bgs ?? 0,
-                  'religionMarks': existingStudent?.religionMarks ?? 0,
-                  'arts': existingStudent?.arts ?? 0,
-                  'totalMarks': existingStudent?.totalMarks ?? 0,
-                  'failCount': existingStudent?.failCount ?? 0,
+                  'bangla': b,
+                  'english': e,
+                  'math': m,
+                  'science': sc,
+                  'bgs': bg,
+                  'religionMarks': rm,
+                  'arts': a,
+                  'combinedPrimaryMarks': comb,
+                  'totalMarks': total,
+                  'failCount': fails,
                   'updatedAt': FieldValue.serverTimestamp(),
                 };
                 if (existingStudent == null) {
@@ -514,9 +551,13 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     final col = _studentsCollection;
     if (col == null) return;
 
+    final isJunior = isJuniorPrimaryClass(_selectedClass);
     final banglaCtrl = TextEditingController(text: '${student.bangla}');
     final englishCtrl = TextEditingController(text: '${student.english}');
     final mathCtrl = TextEditingController(text: '${student.math}');
+    final combinedCtrl =
+        TextEditingController(text: '${student.combinedPrimaryMarks}');
+
     final scienceCtrl = TextEditingController(text: '${student.science}');
     final bgsCtrl = TextEditingController(text: '${student.bgs}');
     final religionCtrl = TextEditingController(text: '${student.religionMarks}');
@@ -527,7 +568,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text('${student.name} - নম্বর এন্ট্রি'),
+          title: Text('${student.name} - নম্বর এন্ট্রি ($_selectedClass)'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -535,30 +576,46 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
               children: [
                 _textField(banglaCtrl, 'বাংলা', isNumber: true),
                 _textField(englishCtrl, 'ইংরেজি', isNumber: true),
-                _textField(mathCtrl, 'গণিত', isNumber: true),
-                _textField(scienceCtrl, 'প্রাথমিক বিজ্ঞান', isNumber: true),
-                _textField(bgsCtrl, 'বাংলাদেশ ও বিশ্ব পরিচয়', isNumber: true),
-                const SizedBox(height: 10),
-                const Text(
-                  'ধর্মীয় বিষয় (একটি সিলেক্ট করলে বাকিগুলো অমিট হবে):',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                _textField(
+                  mathCtrl,
+                  isJunior ? 'প্রাথমিক গণিত' : 'গণিত',
+                  isNumber: true,
                 ),
-                ...kReligionSubjects.map(
-                  (subj) => CheckboxListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(subj, style: const TextStyle(fontSize: 13)),
-                    value: selectedReligion == subj,
-                    onChanged: (checked) {
-                      if (checked == true) {
-                        setDialogState(() => selectedReligion = subj);
-                      }
-                    },
+                if (isJunior) ...[
+                  const SizedBox(height: 8),
+                  _textField(
+                    combinedCtrl,
+                    '$kCombinedPrimarySubjectLabel (১০০ নম্বর)',
+                    isNumber: true,
                   ),
-                ),
-                _textField(religionCtrl, '$selectedReligion - নম্বর',
-                    isNumber: true),
-                _textField(artsCtrl, 'চারু ও কারুকলা', isNumber: true),
+                ] else ...[
+                  _textField(scienceCtrl, 'প্রাথমিক বিজ্ঞান', isNumber: true),
+                  _textField(bgsCtrl, 'বাংলাদেশ ও বিশ্ব পরিচয়', isNumber: true),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'ধর্মীয় বিষয় (একটি সিলেক্ট করলে বাকিগুলো অমিট হবে):',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  ...kReligionSubjects.map(
+                    (subj) => CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(subj, style: const TextStyle(fontSize: 13)),
+                      value: selectedReligion == subj,
+                      onChanged: (checked) {
+                        if (checked == true) {
+                          setDialogState(() => selectedReligion = subj);
+                        }
+                      },
+                    ),
+                  ),
+                  _textField(
+                    religionCtrl,
+                    '$selectedReligion - নম্বর',
+                    isNumber: true,
+                  ),
+                  _textField(artsCtrl, 'চারু ও কারুকলা', isNumber: true),
+                ],
               ],
             ),
           ),
@@ -572,35 +629,57 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                 final b = int.tryParse(banglaCtrl.text) ?? 0;
                 final e = int.tryParse(englishCtrl.text) ?? 0;
                 final m = int.tryParse(mathCtrl.text) ?? 0;
-                final sc = int.tryParse(scienceCtrl.text) ?? 0;
-                final bg = int.tryParse(bgsCtrl.text) ?? 0;
-                final relMark = int.tryParse(religionCtrl.text) ?? 0;
-                final a = int.tryParse(artsCtrl.text) ?? 0;
 
-                int fails = 0;
-                if (b < 35) fails++;
-                if (e < 35) fails++;
-                if (m < 35) fails++;
-                if (sc < 35) fails++;
-                if (bg < 35) fails++;
-                if (relMark < 35) fails++;
-                if (a < 35) fails++;
+                if (isJunior) {
+                  final comb = int.tryParse(combinedCtrl.text) ?? 0;
+                  int fails = 0;
+                  if (b < 35) fails++;
+                  if (e < 35) fails++;
+                  if (m < 35) fails++;
+                  if (comb < 35) fails++;
+                  final total = b + e + m + comb;
 
-                final total = b + e + m + sc + bg + relMark + a;
+                  await col.doc(student.id).update({
+                    'bangla': b,
+                    'english': e,
+                    'math': m,
+                    'combinedPrimaryMarks': comb,
+                    'totalMarks': total,
+                    'failCount': fails,
+                    'updatedAt': FieldValue.serverTimestamp(),
+                  });
+                } else {
+                  final sc = int.tryParse(scienceCtrl.text) ?? 0;
+                  final bg = int.tryParse(bgsCtrl.text) ?? 0;
+                  final relMark = int.tryParse(religionCtrl.text) ?? 0;
+                  final a = int.tryParse(artsCtrl.text) ?? 0;
 
-                await col.doc(student.id).update({
-                  'religionSubject': selectedReligion,
-                  'bangla': b,
-                  'english': e,
-                  'math': m,
-                  'science': sc,
-                  'bgs': bg,
-                  'religionMarks': relMark,
-                  'arts': a,
-                  'totalMarks': total,
-                  'failCount': fails,
-                  'updatedAt': FieldValue.serverTimestamp(),
-                });
+                  int fails = 0;
+                  if (b < 35) fails++;
+                  if (e < 35) fails++;
+                  if (m < 35) fails++;
+                  if (sc < 35) fails++;
+                  if (bg < 35) fails++;
+                  if (relMark < 35) fails++;
+                  if (a < 35) fails++;
+
+                  final total = b + e + m + sc + bg + relMark + a;
+
+                  await col.doc(student.id).update({
+                    'religionSubject': selectedReligion,
+                    'bangla': b,
+                    'english': e,
+                    'math': m,
+                    'science': sc,
+                    'bgs': bg,
+                    'religionMarks': relMark,
+                    'arts': a,
+                    'totalMarks': total,
+                    'failCount': fails,
+                    'updatedAt': FieldValue.serverTimestamp(),
+                  });
+                }
+
                 if (context.mounted) Navigator.pop(context);
               },
               child: const Text('নম্বর সেভ'),
@@ -637,6 +716,8 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
       );
     }
 
+    final isJunior = isJuniorPrimaryClass(_selectedClass);
+
     return ListView.builder(
       padding: const EdgeInsets.all(10),
       itemCount: sortedStudents.length,
@@ -657,7 +738,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('বিষয়: ${s.religionSubject}'),
+                if (!isJunior) Text('বিষয়: ${s.religionSubject}'),
                 if (s.fatherName.isNotEmpty) Text('পিতা: ${s.fatherName}'),
                 if (s.motherName.isNotEmpty) Text('মাতা: ${s.motherName}'),
                 if (s.phone.isNotEmpty) Text('মোবাইল: ${s.phone}'),
@@ -697,14 +778,36 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
       );
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.vertical,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowColor: WidgetStateProperty.all(Colors.teal.shade100),
-          border: TableBorder.all(color: Colors.grey.shade300),
-          columns: const [
+    final isJunior = isJuniorPrimaryClass(_selectedClass);
+
+    final columns = isJunior
+        ? const [
+            DataColumn(
+                label: Text('মেধাক্রম',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(
+                label:
+                    Text('রোল', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(
+                label: Text('ছাত্র/ছাত্রীর নাম',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('বাংলা')),
+            DataColumn(label: Text('ইংরেজি')),
+            DataColumn(label: Text('প্রাথমিক গণিত')),
+            DataColumn(
+                label: Text(
+              'চারু, ধর্ম ও পরিবেশ পরিচিতি (১০০)',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            )),
+            DataColumn(
+                label:
+                    Text('মোট', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(
+                label: Text('অবস্থা',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('নম্বর')),
+          ]
+        : const [
             DataColumn(
                 label: Text('মেধাক্রম',
                     style: TextStyle(fontWeight: FontWeight.bold))),
@@ -728,60 +831,107 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                 label: Text('অবস্থা',
                     style: TextStyle(fontWeight: FontWeight.bold))),
             DataColumn(label: Text('নম্বর')),
-          ],
+          ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.vertical,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          headingRowColor: WidgetStateProperty.all(Colors.teal.shade100),
+          border: TableBorder.all(color: Colors.grey.shade300),
+          columns: columns,
           rows: List.generate(meritList.length, (index) {
             final s = meritList[index];
-            final isAllPass = s.failCount == 0;
+            final failCount = s.failCountForClass(_selectedClass);
+            final totalMarks = s.totalMarksForClass(_selectedClass);
+            final isAllPass = failCount == 0;
+
+            final cells = isJunior
+                ? [
+                    DataCell(Text('${index + 1}',
+                        style: const TextStyle(fontWeight: FontWeight.bold))),
+                    DataCell(Text(s.roll)),
+                    DataCell(Text(s.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600))),
+                    DataCell(_buildMarkCell(s.bangla)),
+                    DataCell(_buildMarkCell(s.english)),
+                    DataCell(_buildMarkCell(s.math)),
+                    DataCell(_buildMarkCell(s.combinedPrimaryMarks)),
+                    DataCell(Text(
+                      '$totalMarks',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 15),
+                    )),
+                    DataCell(
+                      Text(
+                        isAllPass ? 'পাস' : '$failCount বিষয়ে ফেল',
+                        style: TextStyle(
+                          color: isAllPass ? Colors.green.shade700 : Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    DataCell(
+                      IconButton(
+                        icon: const Icon(Icons.grade, color: Colors.teal),
+                        onPressed: () => _openMarksDialog(s),
+                      ),
+                    ),
+                  ]
+                : [
+                    DataCell(Text('${index + 1}',
+                        style: const TextStyle(fontWeight: FontWeight.bold))),
+                    DataCell(Text(s.roll)),
+                    DataCell(Text(s.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600))),
+                    DataCell(_buildMarkCell(s.bangla)),
+                    DataCell(_buildMarkCell(s.english)),
+                    DataCell(_buildMarkCell(s.math)),
+                    DataCell(_buildMarkCell(s.science)),
+                    DataCell(_buildMarkCell(s.bgs)),
+                    DataCell(
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildMarkCell(s.religionMarks),
+                          const SizedBox(width: 6),
+                          Text(
+                            '(${s.religionSubject.split(' ').first})',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                    DataCell(_buildMarkCell(s.arts)),
+                    DataCell(Text(
+                      '$totalMarks',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 15),
+                    )),
+                    DataCell(
+                      Text(
+                        isAllPass ? 'পাস' : '$failCount বিষয়ে ফেল',
+                        style: TextStyle(
+                          color: isAllPass ? Colors.green.shade700 : Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    DataCell(
+                      IconButton(
+                        icon: const Icon(Icons.grade, color: Colors.teal),
+                        onPressed: () => _openMarksDialog(s),
+                      ),
+                    ),
+                  ];
+
             return DataRow(
               color: WidgetStateProperty.all(
                 isAllPass ? Colors.white : Colors.red.shade50.withOpacity(0.4),
               ),
-              cells: [
-                DataCell(Text('${index + 1}',
-                    style: const TextStyle(fontWeight: FontWeight.bold))),
-                DataCell(Text(s.roll)),
-                DataCell(Text(s.name,
-                    style: const TextStyle(fontWeight: FontWeight.w600))),
-                DataCell(_buildMarkCell(s.bangla)),
-                DataCell(_buildMarkCell(s.english)),
-                DataCell(_buildMarkCell(s.math)),
-                DataCell(_buildMarkCell(s.science)),
-                DataCell(_buildMarkCell(s.bgs)),
-                DataCell(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildMarkCell(s.religionMarks),
-                      const SizedBox(width: 6),
-                      Text(
-                        '(${s.religionSubject.split(' ').first})',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                    ],
-                  ),
-                ),
-                DataCell(_buildMarkCell(s.arts)),
-                DataCell(Text(
-                  '${s.totalMarks}',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 15),
-                )),
-                DataCell(
-                  Text(
-                    isAllPass ? 'পাস' : '${s.failCount} বিষয়ে ফেল',
-                    style: TextStyle(
-                      color: isAllPass ? Colors.green.shade700 : Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                DataCell(
-                  IconButton(
-                    icon: const Icon(Icons.grade, color: Colors.teal),
-                    onPressed: () => _openMarksDialog(s),
-                  ),
-                ),
-              ],
+              cells: cells,
             );
           }),
         ),
