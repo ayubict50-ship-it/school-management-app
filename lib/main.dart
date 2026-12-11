@@ -1,7 +1,12 @@
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'screens/login_screen.dart';
 
 void main() async {
@@ -171,10 +176,12 @@ class SchoolHomePage extends StatefulWidget {
 class _SchoolHomePageState extends State<SchoolHomePage> {
   int _selectedIndex = 0;
   bool _isLoadingSchool = true;
+  bool _isGeneratingPdf = false;
   String? _schoolDocId;
   String _schoolName = '';
   String _examName = 'বার্ষিক পরীক্ষা - ২০২৬';
   String _selectedClass = 'পঞ্চম শ্রেণি';
+  List<StudentRecord> _latestStudents = [];
 
   final List<String> _classes = [
     'প্রথম শ্রেণি',
@@ -304,6 +311,220 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
       _schoolName = schoolName;
       _examName = examName;
     });
+  }
+
+  Future<Uint8List> _buildPdfBytes() async {
+    final fontData = await rootBundle.load('assets/fonts/NikoshBAN.ttf');
+    final nikoshFont = pw.Font.ttf(fontData);
+    final isResultTab = _selectedIndex == 1;
+    final isJunior = isJuniorPrimaryClass(_selectedClass);
+
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(
+        base: nikoshFont,
+        bold: nikoshFont,
+      ),
+    );
+
+    if (!isResultTab) {
+      final list = _sortByRoll(_latestStudents);
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(20),
+          build: (context) => [
+            pw.Center(
+              child: pw.Column(
+                children: [
+                  pw.Text(
+                    _schoolName,
+                    style: pw.TextStyle(
+                        font: nikoshFont,
+                        fontSize: 16,
+                        fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    'শিক্ষার্থী তালিকা - $_selectedClass ($_examName)',
+                    style: pw.TextStyle(font: nikoshFont, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 12),
+            pw.TableHelper.fromTextArray(
+              headerStyle: pw.TextStyle(
+                  font: nikoshFont,
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold),
+              cellStyle: pw.TextStyle(font: nikoshFont, fontSize: 9.5),
+              headerDecoration: const pw.BoxDecoration(color: PdfColors.teal100),
+              cellPadding:
+                  const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+              headers: const [
+                'রোল',
+                'শিক্ষার্থীর নাম',
+                'পিতার নাম',
+                'মাতার নাম',
+                'লিঙ্গ',
+                'মোবাইল',
+              ],
+              data: list
+                  .map(
+                    (s) => [
+                      s.roll,
+                      s.name,
+                      s.fatherName,
+                      s.motherName,
+                      s.gender,
+                      s.phone,
+                    ],
+                  )
+                  .toList(),
+            ),
+          ],
+        ),
+      );
+    } else {
+      final list = _sortMeritList(_latestStudents);
+      final headers = isJunior
+          ? const [
+              'মেধা',
+              'রোল',
+              'নাম',
+              'বাংলা',
+              'ইংরেজি',
+              'গণিত',
+              'চারু, ধর্ম ও পরিবেশ',
+              'মোট',
+              'অবস্থা',
+            ]
+          : const [
+              'মেধা',
+              'রোল',
+              'নাম',
+              'বাংলা',
+              'ইংরেজি',
+              'গণিত',
+              'বিজ্ঞান',
+              'বাবিপ্র',
+              'ধর্ম',
+              'চারু',
+              'মোট',
+              'অবস্থা',
+            ];
+
+      final rows = List.generate(list.length, (index) {
+        final s = list[index];
+        final fails = s.failCountForClass(_selectedClass);
+        final total = s.totalMarksForClass(_selectedClass);
+        final status = fails == 0 ? 'পাস' : '$fails ফেল';
+
+        if (isJunior) {
+          return [
+            '${index + 1}',
+            s.roll,
+            s.name,
+            '${s.bangla}',
+            '${s.english}',
+            '${s.math}',
+            '${s.combinedPrimaryMarks}',
+            '$total',
+            status,
+          ];
+        } else {
+          return [
+            '${index + 1}',
+            s.roll,
+            s.name,
+            '${s.bangla}',
+            '${s.english}',
+            '${s.math}',
+            '${s.science}',
+            '${s.bgs}',
+            '${s.religionMarks}',
+            '${s.arts}',
+            '$total',
+            status,
+          ];
+        }
+      });
+
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: const pw.EdgeInsets.all(16),
+          build: (context) => [
+            pw.Center(
+              child: pw.Column(
+                children: [
+                  pw.Text(
+                    _schoolName,
+                    style: pw.TextStyle(
+                        font: nikoshFont,
+                        fontSize: 16,
+                        fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    'ফলাফল ও মেধাতালিকা - $_selectedClass ($_examName)',
+                    style: pw.TextStyle(font: nikoshFont, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 10),
+            pw.TableHelper.fromTextArray(
+              headerStyle: pw.TextStyle(
+                  font: nikoshFont,
+                  fontSize: 9.5,
+                  fontWeight: pw.FontWeight.bold),
+              cellStyle: pw.TextStyle(font: nikoshFont, fontSize: 9),
+              headerDecoration: const pw.BoxDecoration(color: PdfColors.teal100),
+              cellPadding:
+                  const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              headers: headers,
+              data: rows,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return doc.save();
+  }
+
+  Future<void> _downloadOrPrintPdf() async {
+    if (_latestStudents.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$_selectedClass-তে PDF তৈরির মতো কোনো ডাটা নেই।'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isGeneratingPdf = true);
+    try {
+      final safeSchool = _schoolName.replaceAll(' ', '_');
+      final typeLabel = _selectedIndex == 1 ? 'Result' : 'Students';
+      final fileName = '${safeSchool}_${_selectedClass}_$typeLabel.pdf';
+
+      await Printing.layoutPdf(
+        name: fileName,
+        onLayout: (format) async => _buildPdfBytes(),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('PDF তৈরি করতে সমস্যা হয়েছে: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isGeneratingPdf = false);
+      }
+    }
   }
 
   List<StudentRecord> _sortByRoll(List<StudentRecord> list) {
@@ -1002,6 +1223,20 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
+            icon: _isGeneratingPdf
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.picture_as_pdf),
+            tooltip: 'PDF ডাউনলোড / প্রিন্ট',
+            onPressed: _isGeneratingPdf ? null : _downloadOrPrintPdf,
+          ),
+          IconButton(
             icon: const Icon(Icons.settings),
             onPressed: _openSchoolSettingsDialog,
           ),
@@ -1055,6 +1290,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                 final students = docs
                     .map((doc) => StudentRecord.fromDoc(doc as DocumentSnapshot))
                     .toList();
+                _latestStudents = students;
 
                 return _selectedIndex == 0
                     ? _buildStudentDataTab(students)
