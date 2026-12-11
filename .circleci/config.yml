@@ -19,22 +19,16 @@ jobs:
           name: Get Flutter packages
           command: flutter pub get
       - run:
-          name: Generate permanent keystore and print base64
+          name: Decode permanent keystore
           command: |
             mkdir -p android/app
-            keytool -genkeypair -v \
-              -keystore android/app/upload-keystore.jks \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -alias upload \
-              -storepass "Allah@#told12*" \
-              -keypass "Allah@#told12*" \
-              -dname "CN=SchoolApp, OU=Education, O=School, L=Gazipur, ST=Dhaka, C=BD"
-            echo "=== COPY BASE64 START ==="
-            base64 -w 0 android/app/upload-keystore.jks
-            echo ""
-            echo "=== COPY BASE64 END ==="
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+            cat <<EOF > android/key.properties
+            storePassword=$KEYSTORE_PASSWORD
+            keyPassword=$KEY_PASSWORD
+            keyAlias=$KEY_ALIAS
+            storeFile=upload-keystore.jks
+            EOF
       - run:
           name: Build Android APK
           command: flutter build apk --release
