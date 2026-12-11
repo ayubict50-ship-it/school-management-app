@@ -3,9 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'screens/login_screen.dart';
 
@@ -200,6 +198,15 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     return cleaned.isEmpty ? 'default_school' : cleaned;
   }
 
+  String _escapeHtml(String input) {
+    return input
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+  }
+
   CollectionReference? get _studentsCollection {
     if (_schoolDocId == null || _schoolDocId!.isEmpty) return null;
     return FirebaseFirestore.instance
@@ -313,185 +320,214 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     });
   }
 
-  Future<Uint8List> _buildPdfBytes() async {
-    final fontData = await rootBundle.load('assets/fonts/NikoshBAN.ttf');
-    final nikoshFont = pw.Font.ttf(fontData);
+  Future<Uint8List> _buildHtmlPdfBytes() async {
     final isResultTab = _selectedIndex == 1;
     final isJunior = isJuniorPrimaryClass(_selectedClass);
+    final safeSchoolTitle = _escapeHtml(_schoolName);
+    final safeClassName = _escapeHtml(_selectedClass);
+    final safeExamName = _escapeHtml(_examName);
 
-    final doc = pw.Document(
-      theme: pw.ThemeData.withFont(
-        base: nikoshFont,
-        bold: nikoshFont,
-      ),
-    );
+    String tableHtml = '';
 
     if (!isResultTab) {
       final list = _sortByRoll(_latestStudents);
-      doc.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(20),
-          build: (context) => [
-            pw.Center(
-              child: pw.Column(
-                children: [
-                  pw.Text(
-                    _schoolName,
-                    style: pw.TextStyle(
-                        font: nikoshFont,
-                        fontSize: 16,
-                        fontWeight: pw.FontWeight.bold),
-                  ),
-                  pw.SizedBox(height: 2),
-                  pw.Text(
-                    'শিক্ষার্থী তালিকা - $_selectedClass ($_examName)',
-                    style: pw.TextStyle(font: nikoshFont, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 12),
-            pw.TableHelper.fromTextArray(
-              headerStyle: pw.TextStyle(
-                  font: nikoshFont,
-                  fontSize: 10,
-                  fontWeight: pw.FontWeight.bold),
-              cellStyle: pw.TextStyle(font: nikoshFont, fontSize: 9.5),
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.teal100),
-              cellPadding:
-                  const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-              headers: const [
-                'রোল',
-                'শিক্ষার্থীর নাম',
-                'পিতার নাম',
-                'মাতার নাম',
-                'লিঙ্গ',
-                'মোবাইল',
-              ],
-              data: list
-                  .map(
-                    (s) => [
-                      s.roll,
-                      s.name,
-                      s.fatherName,
-                      s.motherName,
-                      s.gender,
-                      s.phone,
-                    ],
-                  )
-                  .toList(),
-            ),
-          ],
-        ),
-      );
+      final rowsHtml = list
+          .map(
+            (s) => '''
+            <tr>
+              <td class="nowrap">${_escapeHtml(s.roll)}</td>
+              <td class="left">${_escapeHtml(s.name)}</td>
+              <td class="left">${_escapeHtml(s.fatherName)}</td>
+              <td class="left">${_escapeHtml(s.motherName)}</td>
+              <td class="nowrap">${_escapeHtml(s.gender)}</td>
+              <td class="nowrap">${_escapeHtml(s.phone)}</td>
+            </tr>
+            ''',
+          )
+          .join();
+
+      tableHtml = '''
+        <table>
+          <thead>
+            <tr>
+              <th>রোল</th>
+              <th>শিক্ষার্থীর নাম</th>
+              <th>পিতার নাম</th>
+              <th>মাতার নাম</th>
+              <th>লিঙ্গ</th>
+              <th>মোবাইল</th>
+            </tr>
+          </thead>
+          <tbody>$rowsHtml</tbody>
+        </table>
+      ''';
     } else {
       final list = _sortMeritList(_latestStudents);
-      final headers = isJunior
-          ? const [
-              'মেধা',
-              'রোল',
-              'নাম',
-              'বাংলা',
-              'ইংরেজি',
-              'গণিত',
-              'চারু, ধর্ম ও পরিবেশ',
-              'মোট',
-              'অবস্থা',
-            ]
-          : const [
-              'মেধা',
-              'রোল',
-              'নাম',
-              'বাংলা',
-              'ইংরেজি',
-              'গণিত',
-              'বিজ্ঞান',
-              'বাবিপ্র',
-              'ধর্ম',
-              'চারু',
-              'মোট',
-              'অবস্থা',
-            ];
+      final headersHtml = isJunior
+          ? '''
+            <th>মেধা</th>
+            <th>রোল</th>
+            <th>নাম</th>
+            <th>বাংলা</th>
+            <th>ইংরেজি</th>
+            <th>গণিত</th>
+            <th>চারু, ধর্ম ও পরিবেশ</th>
+            <th>মোট</th>
+            <th>অবস্থা</th>
+          '''
+          : '''
+            <th>মেধা</th>
+            <th>রোল</th>
+            <th>নাম</th>
+            <th>বাংলা</th>
+            <th>ইংরেজি</th>
+            <th>গণিত</th>
+            <th>বিজ্ঞান</th>
+            <th>বাবিপ্র</th>
+            <th>ধর্ম</th>
+            <th>চারু</th>
+            <th>মোট</th>
+            <th>অবস্থা</th>
+          ''';
 
-      final rows = List.generate(list.length, (index) {
+      final rowsHtml = List.generate(list.length, (index) {
         final s = list[index];
         final fails = s.failCountForClass(_selectedClass);
         final total = s.totalMarksForClass(_selectedClass);
         final status = fails == 0 ? 'পাস' : '$fails ফেল';
 
         if (isJunior) {
-          return [
-            '${index + 1}',
-            s.roll,
-            s.name,
-            '${s.bangla}',
-            '${s.english}',
-            '${s.math}',
-            '${s.combinedPrimaryMarks}',
-            '$total',
-            status,
-          ];
+          return '''
+            <tr>
+              <td class="nowrap"><b>${index + 1}</b></td>
+              <td class="nowrap">${_escapeHtml(s.roll)}</td>
+              <td class="left">${_escapeHtml(s.name)}</td>
+              <td class="nowrap">${s.bangla}</td>
+              <td class="nowrap">${s.english}</td>
+              <td class="nowrap">${s.math}</td>
+              <td class="nowrap">${s.combinedPrimaryMarks}</td>
+              <td class="nowrap"><b>$total</b></td>
+              <td class="nowrap">$status</td>
+            </tr>
+          ''';
         } else {
-          return [
-            '${index + 1}',
-            s.roll,
-            s.name,
-            '${s.bangla}',
-            '${s.english}',
-            '${s.math}',
-            '${s.science}',
-            '${s.bgs}',
-            '${s.religionMarks}',
-            '${s.arts}',
-            '$total',
-            status,
-          ];
+          return '''
+            <tr>
+              <td class="nowrap"><b>${index + 1}</b></td>
+              <td class="nowrap">${_escapeHtml(s.roll)}</td>
+              <td class="left">${_escapeHtml(s.name)}</td>
+              <td class="nowrap">${s.bangla}</td>
+              <td class="nowrap">${s.english}</td>
+              <td class="nowrap">${s.math}</td>
+              <td class="nowrap">${s.science}</td>
+              <td class="nowrap">${s.bgs}</td>
+              <td class="nowrap">${s.religionMarks}</td>
+              <td class="nowrap">${s.arts}</td>
+              <td class="nowrap"><b>$total</b></td>
+              <td class="nowrap">$status</td>
+            </tr>
+          ''';
         }
-      });
+      }).join();
 
-      doc.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4.landscape,
-          margin: const pw.EdgeInsets.all(16),
-          build: (context) => [
-            pw.Center(
-              child: pw.Column(
-                children: [
-                  pw.Text(
-                    _schoolName,
-                    style: pw.TextStyle(
-                        font: nikoshFont,
-                        fontSize: 16,
-                        fontWeight: pw.FontWeight.bold),
-                  ),
-                  pw.SizedBox(height: 2),
-                  pw.Text(
-                    'ফলাফল ও মেধাতালিকা - $_selectedClass ($_examName)',
-                    style: pw.TextStyle(font: nikoshFont, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 10),
-            pw.TableHelper.fromTextArray(
-              headerStyle: pw.TextStyle(
-                  font: nikoshFont,
-                  fontSize: 9.5,
-                  fontWeight: pw.FontWeight.bold),
-              cellStyle: pw.TextStyle(font: nikoshFont, fontSize: 9),
-              headerDecoration: const pw.BoxDecoration(color: PdfColors.teal100),
-              cellPadding:
-                  const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-              headers: headers,
-              data: rows,
-            ),
-          ],
-        ),
-      );
+      tableHtml = '''
+        <table>
+          <thead><tr>$headersHtml</tr></thead>
+          <tbody>$rowsHtml</tbody>
+        </table>
+      ''';
     }
 
-    return doc.save();
+    final htmlContent = '''
+      <!DOCTYPE html>
+      <html lang="bn">
+      <head>
+        <meta charset="UTF-8">
+        <style>
+          @page {
+            size: A4 ${isResultTab ? 'landscape' : 'portrait'};
+            margin: 12mm;
+          }
+          * {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            box-sizing: border-box;
+          }
+          body {
+            font-family: "NikoshBAN", "SolaimanLipi", "Noto Sans Bengali", sans-serif;
+            color: #111;
+            margin: 0;
+            padding: 0;
+          }
+          .header {
+            text-align: center;
+            margin-bottom: 10px;
+          }
+          .school-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin: 0 0 3px 0;
+          }
+          .sub-title {
+            font-size: 13.5px;
+            margin: 0;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: auto;
+          }
+          th, td {
+            border: 1px solid #333;
+            padding: 5px 6px;
+            font-size: 12px;
+            text-align: center;
+            word-break: keep-all;
+            overflow-wrap: normal;
+          }
+          th {
+            background-color: #b2dfdb;
+            font-weight: bold;
+            white-space: nowrap;
+          }
+          td.left {
+            text-align: left;
+          }
+          td.nowrap {
+            white-space: nowrap;
+          }
+          .signatures {
+            margin-top: 28px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+          }
+          .sig-box {
+            border-top: 1px solid #444;
+            padding-top: 4px;
+            min-width: 140px;
+            text-align: center;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="school-title">$safeSchoolTitle</div>
+          <div class="sub-title">${isResultTab ? 'ফলাফল ও মেধাতালিকা' : 'শিক্ষার্থী তালিকা'} - $safeClassName ($safeExamName)</div>
+        </div>
+        $tableHtml
+        <div class="signatures">
+          <div class="sig-box">শ্রেণি শিক্ষকের স্বাক্ষর</div>
+          <div class="sig-box">প্রধান শিক্ষকের স্বাক্ষর</div>
+        </div>
+      </body>
+      </html>
+    ''';
+
+    return Printing.convertHtml(
+      format: isResultTab ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
+      html: htmlContent,
+    );
   }
 
   Future<void> _downloadOrPrintPdf() async {
@@ -512,7 +548,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
 
       await Printing.layoutPdf(
         name: fileName,
-        onLayout: (format) async => _buildPdfBytes(),
+        onLayout: (format) async => _buildHtmlPdfBytes(),
       );
     } catch (e) {
       if (mounted) {
