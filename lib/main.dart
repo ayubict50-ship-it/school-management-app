@@ -1,10 +1,14 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'screens/login_screen.dart';
 
 void main() async {
@@ -198,15 +202,6 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     return cleaned.isEmpty ? 'default_school' : cleaned;
   }
 
-  String _escapeHtml(String input) {
-    return input
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
-  }
-
   CollectionReference? get _studentsCollection {
     if (_schoolDocId == null || _schoolDocId!.isEmpty) return null;
     return FirebaseFirestore.instance
@@ -320,217 +315,363 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     });
   }
 
-  Future<Uint8List> _buildHtmlPdfBytes() async {
+  Future<Uint8List> _buildPdfBytes() async {
+    final fontData = await rootBundle.load('assets/fonts/NikoshBAN.ttf');
+    final nikoshFont = pw.Font.ttf(fontData);
     final isResultTab = _selectedIndex == 1;
     final isJunior = isJuniorPrimaryClass(_selectedClass);
-    final safeSchoolTitle = _escapeHtml(_schoolName);
-    final safeClassName = _escapeHtml(_selectedClass);
-    final safeExamName = _escapeHtml(_examName);
 
-    String tableHtml = '';
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(
+        base: nikoshFont,
+        bold: nikoshFont,
+      ),
+    );
 
     if (!isResultTab) {
       final list = _sortByRoll(_latestStudents);
-      final rowsHtml = list
+      final headers = [
+        'রোল',
+        'শিক্ষার্থীর নাম',
+        'পিতার নাম',
+        'মাতার নাম',
+        'লিঙ্গ',
+        'মোবাইল',
+      ];
+      final rows = list
           .map(
-            (s) => '''
-            <tr>
-              <td class="nowrap">${_escapeHtml(s.roll)}</td>
-              <td class="left">${_escapeHtml(s.name)}</td>
-              <td class="left">${_escapeHtml(s.fatherName)}</td>
-              <td class="left">${_escapeHtml(s.motherName)}</td>
-              <td class="nowrap">${_escapeHtml(s.gender)}</td>
-              <td class="nowrap">${_escapeHtml(s.phone)}</td>
-            </tr>
-            ''',
+            (s) => [
+              s.roll,
+              s.name,
+              s.fatherName,
+              s.motherName,
+              s.gender,
+              s.phone,
+            ],
           )
-          .join();
+          .toList();
 
-      tableHtml = '''
-        <table>
-          <thead>
-            <tr>
-              <th>রোল</th>
-              <th>শিক্ষার্থীর নাম</th>
-              <th>পিতার নাম</th>
-              <th>মাতার নাম</th>
-              <th>লিঙ্গ</th>
-              <th>মোবাইল</th>
-            </tr>
-          </thead>
-          <tbody>$rowsHtml</tbody>
-        </table>
-      ''';
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(16),
+          build: (context) => [
+            pw.Center(
+              child: pw.Column(
+                children: [
+                  pw.Text(
+                    _schoolName,
+                    style: pw.TextStyle(
+                      font: nikoshFont,
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    'শিক্ষার্থী তালিকা - $_selectedClass ($_examName)',
+                    style: pw.TextStyle(font: nikoshFont, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 10),
+            pw.Table(
+              border: pw.TableBorder.all(color: PdfColors.grey700, width: 0.7),
+              columnWidths: {
+                0: const pw.FixedColumnWidth(36),
+                1: const pw.FlexColumnWidth(2.0),
+                2: const pw.FlexColumnWidth(1.8),
+                3: const pw.FlexColumnWidth(1.8),
+                4: const pw.FixedColumnWidth(46),
+                5: const pw.FixedColumnWidth(72),
+              },
+              children: [
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: PdfColors.teal100),
+                  children: headers
+                      .map(
+                        (h) => pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 5),
+                          child: pw.Text(
+                            h,
+                            textAlign: pw.TextAlign.center,
+                            style: pw.TextStyle(
+                              font: nikoshFont,
+                              fontSize: 9.5,
+                              fontWeight: pw.FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                ...rows.map(
+                  (r) => pw.TableRow(
+                    children: List.generate(r.length, (colIdx) {
+                      final align = (colIdx == 1 || colIdx == 2 || colIdx == 3)
+                          ? pw.TextAlign.left
+                          : pw.TextAlign.center;
+                      return pw.Padding(
+                        padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 4),
+                        child: pw.Text(
+                          r[colIdx],
+                          textAlign: align,
+                          style: pw.TextStyle(font: nikoshFont, fontSize: 9),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 24),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Container(
+                  width: 130,
+                  decoration: const pw.BoxDecoration(
+                    border: pw.Border(
+                      top: pw.BorderSide(color: PdfColors.grey700, width: 0.7),
+                    ),
+                  ),
+                  padding: const pw.EdgeInsets.only(top: 4),
+                  child: pw.Text(
+                    'শ্রেণি শিক্ষকের স্বাক্ষর',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(font: nikoshFont, fontSize: 9),
+                  ),
+                ),
+                pw.Container(
+                  width: 130,
+                  decoration: const pw.BoxDecoration(
+                    border: pw.Border(
+                      top: pw.BorderSide(color: PdfColors.grey700, width: 0.7),
+                    ),
+                  ),
+                  padding: const pw.EdgeInsets.only(top: 4),
+                  child: pw.Text(
+                    'প্রধান শিক্ষকের স্বাক্ষর',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(font: nikoshFont, fontSize: 9),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
     } else {
       final list = _sortMeritList(_latestStudents);
-      final headersHtml = isJunior
-          ? '''
-            <th>মেধা</th>
-            <th>রোল</th>
-            <th>নাম</th>
-            <th>বাংলা</th>
-            <th>ইংরেজি</th>
-            <th>গণিত</th>
-            <th>চারু, ধর্ম ও পরিবেশ</th>
-            <th>মোট</th>
-            <th>অবস্থা</th>
-          '''
-          : '''
-            <th>মেধা</th>
-            <th>রোল</th>
-            <th>নাম</th>
-            <th>বাংলা</th>
-            <th>ইংরেজি</th>
-            <th>গণিত</th>
-            <th>বিজ্ঞান</th>
-            <th>বাবিপ্র</th>
-            <th>ধর্ম</th>
-            <th>চারু</th>
-            <th>মোট</th>
-            <th>অবস্থা</th>
-          ''';
+      final headers = isJunior
+          ? const [
+              'মেধা',
+              'রোল',
+              'নাম',
+              'বাংলা',
+              'ইংরেজি',
+              'গণিত',
+              'চারু, ধর্ম ও পরিবেশ',
+              'মোট',
+              'অবস্থা',
+            ]
+          : const [
+              'মেধা',
+              'রোল',
+              'নাম',
+              'বাংলা',
+              'ইংরেজি',
+              'গণিত',
+              'বিজ্ঞান',
+              'বাবিপ্র',
+              'ধর্ম',
+              'চারু',
+              'মোট',
+              'অবস্থা',
+            ];
 
-      final rowsHtml = List.generate(list.length, (index) {
+      final rows = List.generate(list.length, (index) {
         final s = list[index];
         final fails = s.failCountForClass(_selectedClass);
         final total = s.totalMarksForClass(_selectedClass);
         final status = fails == 0 ? 'পাস' : '$fails ফেল';
 
         if (isJunior) {
-          return '''
-            <tr>
-              <td class="nowrap"><b>${index + 1}</b></td>
-              <td class="nowrap">${_escapeHtml(s.roll)}</td>
-              <td class="left">${_escapeHtml(s.name)}</td>
-              <td class="nowrap">${s.bangla}</td>
-              <td class="nowrap">${s.english}</td>
-              <td class="nowrap">${s.math}</td>
-              <td class="nowrap">${s.combinedPrimaryMarks}</td>
-              <td class="nowrap"><b>$total</b></td>
-              <td class="nowrap">$status</td>
-            </tr>
-          ''';
+          return [
+            '${index + 1}',
+            s.roll,
+            s.name,
+            '${s.bangla}',
+            '${s.english}',
+            '${s.math}',
+            '${s.combinedPrimaryMarks}',
+            '$total',
+            status,
+          ];
         } else {
-          return '''
-            <tr>
-              <td class="nowrap"><b>${index + 1}</b></td>
-              <td class="nowrap">${_escapeHtml(s.roll)}</td>
-              <td class="left">${_escapeHtml(s.name)}</td>
-              <td class="nowrap">${s.bangla}</td>
-              <td class="nowrap">${s.english}</td>
-              <td class="nowrap">${s.math}</td>
-              <td class="nowrap">${s.science}</td>
-              <td class="nowrap">${s.bgs}</td>
-              <td class="nowrap">${s.religionMarks}</td>
-              <td class="nowrap">${s.arts}</td>
-              <td class="nowrap"><b>$total</b></td>
-              <td class="nowrap">$status</td>
-            </tr>
-          ''';
+          return [
+            '${index + 1}',
+            s.roll,
+            s.name,
+            '${s.bangla}',
+            '${s.english}',
+            '${s.math}',
+            '${s.science}',
+            '${s.bgs}',
+            '${s.religionMarks}',
+            '${s.arts}',
+            '$total',
+            status,
+          ];
         }
-      }).join();
+      });
 
-      tableHtml = '''
-        <table>
-          <thead><tr>$headersHtml</tr></thead>
-          <tbody>$rowsHtml</tbody>
-        </table>
-      ''';
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: const pw.EdgeInsets.all(14),
+          build: (context) => [
+            pw.Center(
+              child: pw.Column(
+                children: [
+                  pw.Text(
+                    _schoolName,
+                    style: pw.TextStyle(
+                      font: nikoshFont,
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    'ফলাফল ও মেধাতালিকা - $_selectedClass ($_examName)',
+                    style: pw.TextStyle(font: nikoshFont, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 10),
+            pw.Table(
+              border: pw.TableBorder.all(color: PdfColors.grey700, width: 0.7),
+              columnWidths: isJunior
+                  ? {
+                      0: const pw.FixedColumnWidth(34),
+                      1: const pw.FixedColumnWidth(34),
+                      2: const pw.FlexColumnWidth(2.2),
+                      3: const pw.FixedColumnWidth(42),
+                      4: const pw.FixedColumnWidth(46),
+                      5: const pw.FixedColumnWidth(42),
+                      6: const pw.FlexColumnWidth(1.5),
+                      7: const pw.FixedColumnWidth(46),
+                      8: const pw.FixedColumnWidth(52),
+                    }
+                  : {
+                      0: const pw.FixedColumnWidth(32),
+                      1: const pw.FixedColumnWidth(32),
+                      2: const pw.FlexColumnWidth(2.0),
+                      3: const pw.FixedColumnWidth(38),
+                      4: const pw.FixedColumnWidth(42),
+                      5: const pw.FixedColumnWidth(38),
+                      6: const pw.FixedColumnWidth(38),
+                      7: const pw.FixedColumnWidth(38),
+                      8: const pw.FixedColumnWidth(36),
+                      9: const pw.FixedColumnWidth(36),
+                      10: const pw.FixedColumnWidth(44),
+                      11: const pw.FixedColumnWidth(48),
+                    },
+              children: [
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: PdfColors.teal100),
+                  children: headers
+                      .map(
+                        (h) => pw.Padding(
+                          padding: const pw.EdgeInsets.symmetric(
+                              horizontal: 3, vertical: 4),
+                          child: pw.Text(
+                            h,
+                            textAlign: pw.TextAlign.center,
+                            style: pw.TextStyle(
+                              font: nikoshFont,
+                              fontSize: 8.5,
+                              fontWeight: pw.FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                ...rows.map(
+                  (r) => pw.TableRow(
+                    children: List.generate(r.length, (colIdx) {
+                      final align =
+                          colIdx == 2 ? pw.TextAlign.left : pw.TextAlign.center;
+                      final isBoldCol = colIdx == 0 || colIdx == r.length - 2;
+                      return pw.Padding(
+                        padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 3, vertical: 3.5),
+                        child: pw.Text(
+                          r[colIdx],
+                          textAlign: align,
+                          style: pw.TextStyle(
+                            font: nikoshFont,
+                            fontSize: 8.5,
+                            fontWeight: isBoldCol
+                                ? pw.FontWeight.bold
+                                : pw.FontWeight.normal,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 22),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Container(
+                  width: 140,
+                  decoration: const pw.BoxDecoration(
+                    border: pw.Border(
+                      top: pw.BorderSide(color: PdfColors.grey700, width: 0.7),
+                    ),
+                  ),
+                  padding: const pw.EdgeInsets.only(top: 4),
+                  child: pw.Text(
+                    'শ্রেণি শিক্ষকের স্বাক্ষর',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(font: nikoshFont, fontSize: 9),
+                  ),
+                ),
+                pw.Container(
+                  width: 140,
+                  decoration: const pw.BoxDecoration(
+                    border: pw.Border(
+                      top: pw.BorderSide(color: PdfColors.grey700, width: 0.7),
+                    ),
+                  ),
+                  padding: const pw.EdgeInsets.only(top: 4),
+                  child: pw.Text(
+                    'প্রধান শিক্ষকের স্বাক্ষর',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(font: nikoshFont, fontSize: 9),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
     }
 
-    final htmlContent = '''
-      <!DOCTYPE html>
-      <html lang="bn">
-      <head>
-        <meta charset="UTF-8">
-        <style>
-          @page {
-            size: A4 ${isResultTab ? 'landscape' : 'portrait'};
-            margin: 12mm;
-          }
-          * {
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-            box-sizing: border-box;
-          }
-          body {
-            font-family: "NikoshBAN", "SolaimanLipi", "Noto Sans Bengali", sans-serif;
-            color: #111;
-            margin: 0;
-            padding: 0;
-          }
-          .header {
-            text-align: center;
-            margin-bottom: 10px;
-          }
-          .school-title {
-            font-size: 20px;
-            font-weight: bold;
-            margin: 0 0 3px 0;
-          }
-          .sub-title {
-            font-size: 13.5px;
-            margin: 0;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: auto;
-          }
-          th, td {
-            border: 1px solid #333;
-            padding: 5px 6px;
-            font-size: 12px;
-            text-align: center;
-            word-break: keep-all;
-            overflow-wrap: normal;
-          }
-          th {
-            background-color: #b2dfdb;
-            font-weight: bold;
-            white-space: nowrap;
-          }
-          td.left {
-            text-align: left;
-          }
-          td.nowrap {
-            white-space: nowrap;
-          }
-          .signatures {
-            margin-top: 28px;
-            display: flex;
-            justify-content: space-between;
-            font-size: 12px;
-          }
-          .sig-box {
-            border-top: 1px solid #444;
-            padding-top: 4px;
-            min-width: 140px;
-            text-align: center;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="school-title">$safeSchoolTitle</div>
-          <div class="sub-title">${isResultTab ? 'ফলাফল ও মেধাতালিকা' : 'শিক্ষার্থী তালিকা'} - $safeClassName ($safeExamName)</div>
-        </div>
-        $tableHtml
-        <div class="signatures">
-          <div class="sig-box">শ্রেণি শিক্ষকের স্বাক্ষর</div>
-          <div class="sig-box">প্রধান শিক্ষকের স্বাক্ষর</div>
-        </div>
-      </body>
-      </html>
-    ''';
-
-    return Printing.convertHtml(
-      format: isResultTab ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
-      html: htmlContent,
-    );
+    return doc.save();
   }
 
-  Future<void> _downloadOrPrintPdf() async {
+  Future<void> _downloadAndOpenPdf() async {
     if (_latestStudents.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -542,18 +683,41 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
 
     setState(() => _isGeneratingPdf = true);
     try {
-      final safeSchool = _schoolName.replaceAll(' ', '_');
-      final typeLabel = _selectedIndex == 1 ? 'Result' : 'Students';
-      final fileName = '${safeSchool}_${_selectedClass}_$typeLabel.pdf';
+      final bytes = await _buildPdfBytes();
 
-      await Printing.layoutPdf(
-        name: fileName,
-        onLayout: (format) async => _buildHtmlPdfBytes(),
+      Directory? dir;
+      if (Platform.isAndroid) {
+        dir = await getExternalStorageDirectory() ??
+            await getApplicationDocumentsDirectory();
+      } else {
+        dir = await getApplicationDocumentsDirectory();
+      }
+
+      final safeSchool =
+          _schoolName.replaceAll(RegExp(r'[^\w\u0980-\u09ff]+'), '_');
+      final safeClass =
+          _selectedClass.replaceAll(RegExp(r'[^\w\u0980-\u09ff]+'), '_');
+      final typeLabel = _selectedIndex == 1 ? 'Result' : 'Students';
+      final fileName = '${safeSchool}_${safeClass}_$typeLabel.pdf';
+
+      final file = File('${dir.path}/$fileName');
+      await file.writeAsBytes(bytes, flush: true);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('PDF তৈরি হয়েছে: $fileName')),
       );
+
+      final result = await OpenFilex.open(file.path);
+      if (result.type != ResultType.done && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ফাইল ওপেন করা যায়নি: ${result.message}')),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('PDF তৈরি করতে সমস্যা হয়েছে: $e')),
+          SnackBar(content: Text('PDF ডাউনলোডে সমস্যা হয়েছে: $e')),
         );
       }
     } finally {
@@ -1269,8 +1433,8 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     ),
                   )
                 : const Icon(Icons.picture_as_pdf),
-            tooltip: 'PDF ডাউনলোড / প্রিন্ট',
-            onPressed: _isGeneratingPdf ? null : _downloadOrPrintPdf,
+            tooltip: 'PDF ডাউনলোড / ওপেন',
+            onPressed: _isGeneratingPdf ? null : _downloadAndOpenPdf,
           ),
           IconButton(
             icon: const Icon(Icons.settings),
@@ -1332,6 +1496,40 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     ? _buildStudentDataTab(students)
                     : _buildMeritTab(students);
               },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+            child: SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green.shade600,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                onPressed: _isGeneratingPdf ? null : _downloadAndOpenPdf,
+                icon: _isGeneratingPdf
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.download),
+                label: Text(
+                  _selectedIndex == 1
+                      ? 'রেজাল্ট ও মেধা ডাউনলোড (PDF)'
+                      : 'শিক্ষার্থী তালিকা ডাউনলোড (PDF)',
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+              ),
             ),
           ),
         ],
