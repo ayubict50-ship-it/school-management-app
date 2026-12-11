@@ -30,8 +30,8 @@ class UniversalSchoolApp extends StatelessWidget {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-          if (snapshot.hasData) {
-            return const SchoolHomePage();
+          if (snapshot.hasData && snapshot.data != null) {
+            return SchoolHomePage(user: snapshot.data!);
           }
           return const LoginScreen();
         },
@@ -157,7 +157,8 @@ class StudentRecord {
 }
 
 class SchoolHomePage extends StatefulWidget {
-  const SchoolHomePage({super.key});
+  final User user;
+  const SchoolHomePage({super.key, required this.user});
 
   @override
   State<SchoolHomePage> createState() => _SchoolHomePageState();
@@ -165,7 +166,9 @@ class SchoolHomePage extends StatefulWidget {
 
 class _SchoolHomePageState extends State<SchoolHomePage> {
   int _selectedIndex = 0;
-  String _schoolName = 'আদর্শ প্রাথমিক বিদ্যালয়';
+  bool _isLoadingSchool = true;
+  String? _schoolDocId;
+  String _schoolName = '';
   String _examName = 'বার্ষিক পরীক্ষা - ২০২৬';
   String _selectedClass = 'পঞ্চম শ্রেণি';
 
@@ -177,8 +180,8 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     'পঞ্চম শ্রেণি',
   ];
 
-  String get _schoolDocId {
-    final cleaned = _schoolName
+  String _buildDocIdFromName(String name) {
+    final cleaned = name
         .trim()
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9\u0980-\u09ff]+'), '_')
@@ -186,7 +189,8 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     return cleaned.isEmpty ? 'default_school' : cleaned;
   }
 
-  CollectionReference get _studentsCollection {
+  CollectionReference? get _studentsCollection {
+    if (_schoolDocId == null || _schoolDocId!.isEmpty) return null;
     return FirebaseFirestore.instance
         .collection('schools')
         .doc(_schoolDocId)
@@ -195,40 +199,111 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         .collection('students');
   }
 
-  DocumentReference get _schoolMetaDoc {
+  DocumentReference? get _schoolMetaDoc {
+    if (_schoolDocId == null || _schoolDocId!.isEmpty) return null;
     return FirebaseFirestore.instance.collection('schools').doc(_schoolDocId);
+  }
+
+  DocumentReference get _userProfileDoc {
+    return FirebaseFirestore.instance.collection('users').doc(widget.user.uid);
   }
 
   @override
   void initState() {
     super.initState();
-    _loadSchoolMeta();
+    _loadUserSchool();
   }
 
-  Future<void> _loadSchoolMeta() async {
+  Future<void> _loadUserSchool() async {
+    setState(() => _isLoadingSchool = true);
     try {
-      final snap = await _schoolMetaDoc.get();
-      if (snap.exists && snap.data() != null) {
-        final data = snap.data()! as Map<String, dynamic>;
+      final userSnap = await _userProfileDoc.get();
+      String? resolvedDocId;
+      String? resolvedSchoolName;
+
+      if (userSnap.exists && userSnap.data() != null) {
+        final userData = userSnap.data()! as Map<String, dynamic>;
+        final rawDocId = (userData['schoolDocId'] ?? userData['schoolId'] ?? '')
+            .toString()
+            .trim();
+        final rawName = (userData['schoolName'] ?? '').toString().trim();
+
+        if (rawDocId.isNotEmpty) {
+          resolvedDocId = rawDocId;
+        } else if (rawName.isNotEmpty) {
+          resolvedDocId = _buildDocIdFromName(rawName);
+        }
+        if (rawName.isNotEmpty) {
+          resolvedSchoolName = rawName;
+        }
+      }
+
+      if (resolvedDocId != null && resolvedDocId.isNotEmpty) {
+        final schoolSnap = await FirebaseFirestore.instance
+            .collection('schools')
+            .doc(resolvedDocId)
+            .get();
+
+        String finalSchoolName = resolvedSchoolName ?? resolvedDocId;
+        String finalExamName = _examName;
+
+        if (schoolSnap.exists && schoolSnap.data() != null) {
+          final schoolData = schoolSnap.data()! as Map<String, dynamic>;
+          final docSchoolName = (schoolData['schoolName'] ?? '').toString().trim();
+          final docExamName = (schoolData['examName'] ?? '').toString().trim();
+          if (docSchoolName.isNotEmpty) finalSchoolName = docSchoolName;
+          if (docExamName.isNotEmpty) finalExamName = docExamName;
+        }
+
         if (!mounted) return;
         setState(() {
-          if ((data['schoolName'] ?? '').toString().trim().isNotEmpty) {
-            _schoolName = data['schoolName'].toString().trim();
-          }
-          if ((data['examName'] ?? '').toString().trim().isNotEmpty) {
-            _examName = data['examName'].toString().trim();
-          }
+          _schoolDocId = resolvedDocId;
+          _schoolName = finalSchoolName;
+          _examName = finalExamName;
+          _isLoadingSchool = false;
+        });
+      } else {
+        if (!mounted) return;
+        setState(() {
+          _schoolDocId = null;
+          _schoolName = '';
+          _isLoadingSchool = false;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingSchool = false);
+    }
   }
 
-  Future<void> _saveSchoolMeta() async {
-    await _schoolMetaDoc.set({
-      'schoolName': _schoolName,
-      'examName': _examName,
+  Future<void> _saveSchoolAndLinkUser({
+    required String schoolName,
+    required String examName,
+    String? existingDocId,
+  }) async {
+    final docId = (existingDocId != null && existingDocId.trim().isNotEmpty)
+        ? existingDocId.trim()
+        : _buildDocIdFromName(schoolName);
+
+    await FirebaseFirestore.instance.collection('schools').doc(docId).set({
+      'schoolName': schoolName,
+      'examName': examName,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+
+    await _userProfileDoc.set({
+      'email': widget.user.email ?? '',
+      'schoolDocId': docId,
+      'schoolName': schoolName,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    if (!mounted) return;
+    setState(() {
+      _schoolDocId = docId;
+      _schoolName = schoolName;
+      _examName = examName;
+    });
   }
 
   List<StudentRecord> _sortByRoll(List<StudentRecord> list) {
@@ -298,18 +373,20 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
           ),
           ElevatedButton(
             onPressed: () async {
-              setState(() {
-                if (schoolCtrl.text.trim().isNotEmpty) {
-                  _schoolName = schoolCtrl.text.trim();
-                }
-                if (examCtrl.text.trim().isNotEmpty) {
-                  _examName = examCtrl.text.trim();
-                }
-              });
-              await _saveSchoolMeta();
+              final newSchool = schoolCtrl.text.trim();
+              final newExam = examCtrl.text.trim().isEmpty
+                  ? _examName
+                  : examCtrl.text.trim();
+              if (newSchool.isEmpty) return;
+
+              await _saveSchoolAndLinkUser(
+                schoolName: newSchool,
+                examName: newExam,
+                existingDocId: _schoolDocId == null ? null : _schoolDocId,
+              );
               if (context.mounted) Navigator.pop(context);
             },
-            child: const Text('আপডেট ও সিংক'),
+            child: const Text('সংরক্ষণ ও লিংক করুন'),
           ),
         ],
       ),
@@ -317,6 +394,9 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
   }
 
   void _openStudentDataDialog({StudentRecord? existingStudent}) {
+    final col = _studentsCollection;
+    if (col == null) return;
+
     final rollCtrl = TextEditingController(text: existingStudent?.roll ?? '');
     final nameCtrl = TextEditingController(text: existingStudent?.name ?? '');
     final fatherCtrl =
@@ -416,11 +496,9 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                   'updatedAt': FieldValue.serverTimestamp(),
                 };
                 if (existingStudent == null) {
-                  await _studentsCollection.add(dataMap);
+                  await col.add(dataMap);
                 } else {
-                  await _studentsCollection
-                      .doc(existingStudent.id)
-                      .update(dataMap);
+                  await col.doc(existingStudent.id).update(dataMap);
                 }
                 if (context.mounted) Navigator.pop(context);
               },
@@ -433,6 +511,9 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
   }
 
   void _openMarksDialog(StudentRecord student) {
+    final col = _studentsCollection;
+    if (col == null) return;
+
     final banglaCtrl = TextEditingController(text: '${student.bangla}');
     final englishCtrl = TextEditingController(text: '${student.english}');
     final mathCtrl = TextEditingController(text: '${student.math}');
@@ -507,7 +588,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
 
                 final total = b + e + m + sc + bg + relMark + a;
 
-                await _studentsCollection.doc(student.id).update({
+                await col.doc(student.id).update({
                   'religionSubject': selectedReligion,
                   'bangla': b,
                   'english': e,
@@ -540,7 +621,9 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
   }
 
   Future<void> _deleteStudent(String docId) async {
-    await _studentsCollection.doc(docId).delete();
+    final col = _studentsCollection;
+    if (col == null) return;
+    await col.doc(docId).delete();
   }
 
   Widget _buildStudentDataTab(List<StudentRecord> students) {
@@ -708,6 +791,54 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoadingSchool) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_schoolDocId == null || _schoolDocId!.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('স্কুল প্রোফাইল সেটআপ'),
+          backgroundColor: Colors.teal,
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: 'লগআউট',
+              onPressed: () => FirebaseAuth.instance.signOut(),
+            ),
+          ],
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.school, size: 56, color: Colors.teal),
+                const SizedBox(height: 12),
+                const Text(
+                  'আপনার অ্যাকাউন্টের সাথে এখনো কোনো স্কুল যুক্ত নেই। একবার স্কুল সেট করলে পরের লগইনে অটোমেটিক চলে আসবে।',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: _openSchoolSettingsDialog,
+                  icon: const Icon(Icons.add_business),
+                  label: const Text('স্কুল যুক্ত করুন'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final studentsCol = _studentsCollection!;
+
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -759,7 +890,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
           ),
           Expanded(
             child: StreamBuilder(
-              stream: _studentsCollection.snapshots(),
+              stream: studentsCol.snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(
