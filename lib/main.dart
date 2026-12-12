@@ -10,7 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'screens/login_screen.dart';
-
+import 'screens/admission_form_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
@@ -1947,3 +1947,29 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     );
   }
 }
+Padding(
+  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+  child: Row(
+    mainAxisAlignment: MainAxisAlignment.end,
+    children: [
+      IconButton(
+        icon: const Icon(Icons.person_add_alt_1),
+        tooltip: 'নতুন ভর্তি ফর্ম',
+        onPressed: () {
+          if (_schoolDocId == null || _schoolDocId!.isEmpty) return;
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AdmissionFormScreen(
+                schoolDocId: _schoolDocId!,
+                schoolName: _schoolName,
+                examName: _examName,
+                initialClass: _selectedClass,
+              ),
+            ),
+          );
+        },
+      ),
+    ],
+  ),
+),
