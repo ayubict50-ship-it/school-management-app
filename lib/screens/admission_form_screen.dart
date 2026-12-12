@@ -52,6 +52,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
   final _nameCtrl = TextEditingController();
   final _fatherCtrl = TextEditingController();
   final _motherCtrl = TextEditingController();
+  final _motherBkashNagadCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _dobCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
@@ -77,6 +78,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     _nameCtrl.dispose();
     _fatherCtrl.dispose();
     _motherCtrl.dispose();
+    _motherBkashNagadCtrl.dispose();
     _phoneCtrl.dispose();
     _dobCtrl.dispose();
     _addressCtrl.dispose();
@@ -117,12 +119,13 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         'name': _nameCtrl.text.trim(),
         'fatherName': _fatherCtrl.text.trim(),
         'motherName': _motherCtrl.text.trim(),
-        'phone': _phoneCtrl.text.trim(),
-        'dateOfBirth': _dobCtrl.text.trim(),
+        'motherBkashNagad': _motherBkashNagadCtrl.text.trim(),
         'gender': _selectedGender,
-        'address': _addressCtrl.text.trim(),
-        'previousSchool': _prevSchoolCtrl.text.trim(),
+        'dateOfBirth': _dobCtrl.text.trim(),
+        'phone': _phoneCtrl.text.trim(),
         'religionSubject': _selectedReligion,
+        'previousSchool': _prevSchoolCtrl.text.trim(),
+        'address': _addressCtrl.text.trim(),
         'bangla': 0,
         'english': 0,
         'math': 0,
@@ -171,6 +174,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     _nameCtrl.clear();
     _fatherCtrl.clear();
     _motherCtrl.clear();
+    _motherBkashNagadCtrl.clear();
     _phoneCtrl.clear();
     _dobCtrl.clear();
     _addressCtrl.clear();
@@ -315,16 +319,17 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
 
       final rowsData = [
         ['রোল নম্বর', _rollCtrl.text.trim()],
-        ['শিক্ষার্থীর নাম', _nameCtrl.text.trim()],
+        ['শিক্ষার্থীর পূর্ণ নাম', _nameCtrl.text.trim()],
         ['ভর্তি শ্রেণি', _selectedClass],
         ['পিতার নাম', _fatherCtrl.text.trim()],
         ['মাতার নাম', _motherCtrl.text.trim()],
+        ['মাতার বিকাশ / নগদ নম্বর', _motherBkashNagadCtrl.text.trim()],
         ['লিঙ্গ', _selectedGender],
         ['জন্মতারিখ', _dobCtrl.text.trim()],
-        ['অভিভাবকের মোবাইল', _phoneCtrl.text.trim()],
+        ['অভিভাবকের মোবাইল নম্বর', _phoneCtrl.text.trim()],
         if (!_isJunior) ['ধর্মীয় বিষয়', _selectedReligion],
         if (_prevSchoolCtrl.text.trim().isNotEmpty)
-          ['পূর্ববর্তী বিদ্যালয়', _prevSchoolCtrl.text.trim()],
+          ['পূর্ববর্তী বিদ্যালয় (যদি থাকে)', _prevSchoolCtrl.text.trim()],
         ['বর্তমান ঠিকানা', _addressCtrl.text.trim()],
       ];
 
@@ -338,7 +343,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
             children: [
               await _paintFieldBox(
                 rowsData[i][0],
-                width: 165,
+                width: 185,
                 fontSize: 10.0,
                 isBold: true,
                 textColor: const ui.Color(0xFF0F4C5C),
@@ -346,9 +351,9 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
               ),
               await _paintFieldBox(
                 rowsData[i][1],
-                width: w - 165,
+                width: w - 185,
                 fontSize: 10.0,
-                isBold: i == 1 || i == 0,
+                isBold: i == 0 || i == 1 || i == 5,
                 textColor: const ui.Color(0xFF0F172A),
                 bgColor: bg,
               ),
@@ -397,8 +402,8 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                   border:
                       pw.TableBorder.all(color: PdfColors.teal700, width: 0.7),
                   columnWidths: {
-                    0: const pw.FixedColumnWidth(165),
-                    1: const pw.FixedColumnWidth(w - 165),
+                    0: const pw.FixedColumnWidth(185),
+                    1: const pw.FixedColumnWidth(w - 185),
                   },
                   children: tableRows,
                 ),
@@ -430,6 +435,198 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('ভর্তি ফর্ম PDF তৈরিতে সমস্যা হয়েছে: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isGeneratingSlip = false);
+      }
+    }
+  }
+
+  Future<void> _downloadBlankFieldFormPdf() async {
+    setState(() => _isGeneratingSlip = true);
+    try {
+      final doc = pw.Document();
+      const double w = 520;
+
+      final banner = await _paintFieldBox(
+        widget.schoolName,
+        width: w,
+        fontSize: 16.5,
+        isBold: true,
+        align: ui.TextAlign.center,
+        textColor: const ui.Color(0xFF042F2E),
+        bgColor: const ui.Color(0xFFCCFBF1),
+        borderColor: const ui.Color(0xFF0F766E),
+        borderRadius: 6,
+      );
+
+      final title = await _paintFieldBox(
+        'নতুন শিক্ষার্থী ভর্তি আবেদন ফর্ম — $_selectedClass',
+        width: w,
+        fontSize: 11.5,
+        isBold: true,
+        align: ui.TextAlign.center,
+        textColor: const ui.Color(0xFF78350F),
+        bgColor: const ui.Color(0xFFFEF3C7),
+        borderColor: const ui.Color(0xFFF59E0B),
+        borderRadius: 5,
+      );
+
+      final photoBox = await _paintFieldBox(
+        'শিক্ষার্থীর ছবি\n(পাসপোর্ট সাইজ)',
+        width: 105,
+        fontSize: 9.0,
+        isBold: true,
+        align: ui.TextAlign.center,
+        textColor: const ui.Color(0xFF475569),
+        bgColor: const ui.Color(0xFFF8FAFC),
+        borderColor: const ui.Color(0xFF64748B),
+        borderRadius: 4,
+        vPad: 16,
+      );
+
+      final blankRows = [
+        'রোল নম্বর',
+        'শিক্ষার্থীর পূর্ণ নাম',
+        'পিতার নাম',
+        'মাতার নাম',
+        'মাতার বিকাশ / নগদ নম্বর',
+        'লিঙ্গ (ছেলে / মেয়ে)',
+        'জন্মতারিখ',
+        'অভিভাবকের মোবাইল নম্বর',
+        if (!_isJunior) 'ধর্মীয় বিষয়',
+        'পূর্ববর্তী বিদ্যালয় (যদি থাকে)',
+        'বর্তমান ঠিকানা',
+      ];
+
+      final tableRows = <pw.TableRow>[];
+      for (int i = 0; i < blankRows.length; i++) {
+        final bg = i % 2 == 0
+            ? const ui.Color(0xFFFFFFFF)
+            : const ui.Color(0xFFF8FAFC);
+        tableRows.add(
+          pw.TableRow(
+            children: [
+              await _paintFieldBox(
+                blankRows[i],
+                width: 185,
+                fontSize: 10.0,
+                isBold: true,
+                textColor: const ui.Color(0xFF0F4C5C),
+                bgColor: const ui.Color(0xFFF0FDFA),
+                vPad: 6.0,
+              ),
+              await _paintFieldBox(
+                '',
+                width: w - 185,
+                fontSize: 10.0,
+                textColor: const ui.Color(0xFF0F172A),
+                bgColor: bg,
+                vPad: 6.0,
+              ),
+            ],
+          ),
+        );
+      }
+
+      final noteBox = await _paintFieldBox(
+        'বিশেষ দ্রষ্টব্য: অনুগ্রহ করে স্পষ্ট অক্ষরে ফর্মটি পূরণ করে বিদ্যালয়ে জমা দিন অথবা ভর্তি কার্যক্রমের সাথে যুক্ত শিক্ষকের কাছে হস্তান্তর করুন।',
+        width: w,
+        fontSize: 9.0,
+        isBold: true,
+        textColor: const ui.Color(0xFF334155),
+        bgColor: const ui.Color(0xFFF1F5F9),
+        borderColor: const ui.Color(0xFFCBD5E1),
+        borderRadius: 4,
+        vPad: 5,
+      );
+
+      final sigGuardian = await _paintFieldBox(
+        'অভিভাবকের স্বাক্ষর ও তারিখ',
+        width: 175,
+        fontSize: 9.5,
+        isBold: true,
+        align: ui.TextAlign.center,
+        bgColor: const ui.Color(0xFFF8FAFC),
+        borderColor: const ui.Color(0xFF94A3B8),
+      );
+
+      final sigOffice = await _paintFieldBox(
+        'গ্রহণকারীর / প্রধান শিক্ষকের স্বাক্ষর',
+        width: 195,
+        fontSize: 9.5,
+        isBold: true,
+        align: ui.TextAlign.center,
+        bgColor: const ui.Color(0xFFF8FAFC),
+        borderColor: const ui.Color(0xFF94A3B8),
+      );
+
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(24),
+          build: (context) => pw.Container(
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            padding: const pw.EdgeInsets.all(12),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                banner,
+                pw.SizedBox(height: 6),
+                title,
+                pw.SizedBox(height: 8),
+                pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Expanded(child: noteBox),
+                    pw.SizedBox(width: 10),
+                    photoBox,
+                  ],
+                ),
+                pw.SizedBox(height: 10),
+                pw.Table(
+                  border:
+                      pw.TableBorder.all(color: PdfColors.teal700, width: 0.7),
+                  columnWidths: {
+                    0: const pw.FixedColumnWidth(185),
+                    1: const pw.FixedColumnWidth(w - 185),
+                  },
+                  children: tableRows,
+                ),
+                pw.Spacer(),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [sigGuardian, sigOffice],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final Uint8List bytes = await doc.save();
+      final Directory dir = Platform.isAndroid
+          ? (await getExternalStorageDirectory() ??
+              await getApplicationDocumentsDirectory())
+          : await getApplicationDocumentsDirectory();
+
+      final safeClass =
+          _selectedClass.replaceAll(RegExp(r'[^\w\u0980-\u09ff]+'), '_');
+      final file = File('${dir.path}/Field_Admission_Form_$safeClass.pdf');
+      await file.writeAsBytes(bytes, flush: true);
+
+      if (!mounted) return;
+      await OpenFilex.open(file.path);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ফিল্ড ফর্ম PDF তৈরিতে সমস্যা হয়েছে: $e')),
         );
       }
     } finally {
@@ -544,6 +741,16 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
               ),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? 'মাতার নাম লিখুন' : null,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _motherBkashNagadCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'মাতার বিকাশ / নগদ নম্বর',
+                prefixIcon: Icon(Icons.account_balance_wallet),
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 10),
             Row(
@@ -685,6 +892,25 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                 icon: const Icon(Icons.download),
                 label: const Text(
                   'সেভ ও ভর্তি ফর্ম PDF ডাউনলোড',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 46,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.teal.shade800,
+                  side: BorderSide(color: Colors.teal.shade700, width: 1.4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                onPressed: _isGeneratingSlip ? null : _downloadBlankFieldFormPdf,
+                icon: const Icon(Icons.description),
+                label: const Text(
+                  'ফিল্ডে বিতরণের খালি ফর্ম (PDF)',
                   style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
                 ),
               ),
