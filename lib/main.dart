@@ -68,9 +68,11 @@ class StudentRecord {
   String name;
   String fatherName;
   String motherName;
+  String motherBkashNagad;
   String phone;
   String dateOfBirth;
   String gender;
+  String previousSchool;
   String address;
   String religionSubject;
   int bangla;
@@ -88,9 +90,11 @@ class StudentRecord {
     required this.name,
     required this.fatherName,
     required this.motherName,
+    required this.motherBkashNagad,
     required this.phone,
     required this.dateOfBirth,
     required this.gender,
+    required this.previousSchool,
     required this.address,
     required this.religionSubject,
     required this.bangla,
@@ -150,9 +154,11 @@ class StudentRecord {
       name: (data['name'] ?? '').toString(),
       fatherName: (data['fatherName'] ?? '').toString(),
       motherName: (data['motherName'] ?? '').toString(),
+      motherBkashNagad: (data['motherBkashNagad'] ?? '').toString(),
       phone: (data['phone'] ?? '').toString(),
       dateOfBirth: (data['dateOfBirth'] ?? '').toString(),
       gender: (data['gender'] ?? 'ছেলে').toString(),
+      previousSchool: (data['previousSchool'] ?? '').toString(),
       address: (data['address'] ?? '').toString(),
       religionSubject:
           kReligionSubjects.contains(rel) ? rel : kReligionSubjects.first,
@@ -1217,9 +1223,13 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         TextEditingController(text: existingStudent?.fatherName ?? '');
     final motherCtrl =
         TextEditingController(text: existingStudent?.motherName ?? '');
+    final motherBkashNagadCtrl =
+        TextEditingController(text: existingStudent?.motherBkashNagad ?? '');
     final phoneCtrl = TextEditingController(text: existingStudent?.phone ?? '');
     final dobCtrl =
         TextEditingController(text: existingStudent?.dateOfBirth ?? '');
+    final prevSchoolCtrl =
+        TextEditingController(text: existingStudent?.previousSchool ?? '');
     final addressCtrl =
         TextEditingController(text: existingStudent?.address ?? '');
     String selectedGender = existingStudent?.gender ?? 'ছেলে';
@@ -1239,11 +1249,11 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _textField(rollCtrl, 'রোল নম্বর', isNumber: true),
-                _textField(nameCtrl, 'ছাত্র/ছাত্রীর নাম'),
+                _textField(nameCtrl, 'শিক্ষার্থীর পূর্ণ নাম'),
                 _textField(fatherCtrl, 'পিতার নাম'),
                 _textField(motherCtrl, 'মাতার নাম'),
-                _textField(phoneCtrl, 'অভিভাবকের মোবাইল নম্বর', isNumber: true),
-                _textField(dobCtrl, 'জন্মতারিখ'),
+                _textField(motherBkashNagadCtrl, 'মাতার বিকাশ / নগদ নম্বর',
+                    isNumber: true),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: selectedGender,
@@ -1258,6 +1268,8 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     }
                   },
                 ),
+                _textField(dobCtrl, 'জন্মতারিখ'),
+                _textField(phoneCtrl, 'অভিভাবকের মোবাইল নম্বর', isNumber: true),
                 if (!isJunior) ...[
                   const SizedBox(height: 12),
                   const Text(
@@ -1278,7 +1290,8 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     ),
                   ),
                 ],
-                _textField(addressCtrl, 'ঠিকানা'),
+                _textField(prevSchoolCtrl, 'পূর্ববর্তী বিদ্যালয় (যদি থাকে)'),
+                _textField(addressCtrl, 'বর্তমান ঠিকানা'),
               ],
             ),
           ),
@@ -1324,11 +1337,13 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                   'name': nameCtrl.text.trim(),
                   'fatherName': fatherCtrl.text.trim(),
                   'motherName': motherCtrl.text.trim(),
-                  'phone': phoneCtrl.text.trim(),
-                  'dateOfBirth': dobCtrl.text.trim(),
+                  'motherBkashNagad': motherBkashNagadCtrl.text.trim(),
                   'gender': selectedGender,
-                  'address': addressCtrl.text.trim(),
+                  'dateOfBirth': dobCtrl.text.trim(),
+                  'phone': phoneCtrl.text.trim(),
                   'religionSubject': selectedReligion,
+                  'previousSchool': prevSchoolCtrl.text.trim(),
+                  'address': addressCtrl.text.trim(),
                   'bangla': b,
                   'english': e,
                   'math': m,
@@ -1547,13 +1562,17 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!isJunior) Text('বিষয়: ${s.religionSubject}'),
                 if (s.fatherName.isNotEmpty) Text('পিতা: ${s.fatherName}'),
                 if (s.motherName.isNotEmpty) Text('মাতা: ${s.motherName}'),
-                if (s.phone.isNotEmpty) Text('মোবাইল: ${s.phone}'),
+                if (s.motherBkashNagad.isNotEmpty)
+                  Text('মাতার বিকাশ/নগদ: ${s.motherBkashNagad}'),
                 if (s.dateOfBirth.isNotEmpty || s.gender.isNotEmpty)
                   Text(
                       'লিঙ্গ: ${s.gender}${s.dateOfBirth.isNotEmpty ? ' | জন্ম: ${s.dateOfBirth}' : ''}'),
+                if (s.phone.isNotEmpty) Text('মোবাইল: ${s.phone}'),
+                if (!isJunior) Text('বিষয়: ${s.religionSubject}'),
+                if (s.previousSchool.isNotEmpty)
+                  Text('পূর্ববর্তী বিদ্যালয়: ${s.previousSchool}'),
                 if (s.address.isNotEmpty) Text('ঠিকানা: ${s.address}'),
               ],
             ),
@@ -1887,7 +1906,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
             child: SizedBox(
               width: double.infinity,
               height: 46,
@@ -1922,28 +1941,37 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.person_add_alt_1),
-                  tooltip: 'নতুন ভর্তি ফর্ম',
-                  onPressed: () {
-                    if (_schoolDocId == null || _schoolDocId!.isEmpty) return;
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => AdmissionFormScreen(
-                          schoolDocId: _schoolDocId!,
-                          schoolName: _schoolName,
-                          examName: _examName,
-                          initialClass: _selectedClass,
-                        ),
-                      ),
-                    );
-                  },
+            child: SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.teal.shade800,
+                  side: BorderSide(color: Colors.teal.shade700, width: 1.4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
                 ),
-              ],
+                onPressed: () {
+                  if (_schoolDocId == null || _schoolDocId!.isEmpty) return;
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AdmissionFormScreen(
+                        schoolDocId: _schoolDocId!,
+                        schoolName: _schoolName,
+                        examName: _examName,
+                        initialClass: _selectedClass,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text(
+                  'নতুন শিক্ষার্থী ভর্তি ফর্ম',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                ),
+              ),
             ),
           ),
         ],
