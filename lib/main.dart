@@ -315,17 +315,26 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     });
   }
 
-  /// বক্স পেইন্টিং হেল্পার: Flutter Canvas দিয়ে বাংলা লেখা এঁকে হাই-রেজোলিউশন PDF বক্স তৈরি করে
+  /// সুপার ডিজাইন বক্স পেইন্টিং হেল্পার: গ্রেডিয়েন্ট/সলিড কালার, বর্ডার ও হাই-রেজোলিউশন PDF বক্স আঁকে
   Future<pw.Widget> _paintBoxText(
     String text, {
     required double width,
     double fontSize = 9.5,
     bool isBold = false,
     ui.TextAlign align = ui.TextAlign.center,
-    ui.Color textColor = const ui.Color(0xFF111111),
+    ui.Color textColor = const ui.Color(0xFF0F172A),
+    ui.Color? bgColor,
+    ui.Color? gradientEndColor,
+    ui.Color? borderColor,
+    double borderWidth = 1.0,
+    double borderRadius = 0,
+    double hPad = 5,
+    double vPad = 3.5,
+    double? fixedHeight,
   }) async {
     final safeText = text.trim().isEmpty ? ' ' : text;
-    const double scale = 3.0; // ৩ গুণ রেজোলিউশন যাতে প্রিন্টে লেখা একদম ঝকঝকে থাকে
+    const double scale = 3.5;
+    final double innerWidth = (width - (hPad * 2)).clamp(10.0, 2400.0);
 
     final paragraphStyle = ui.ParagraphStyle(
       textAlign: align,
@@ -344,20 +353,69 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
       ..addText(safeText);
 
     final paragraph = builder.build();
-    paragraph.layout(ui.ParagraphConstraints(width: width));
+    paragraph.layout(ui.ParagraphConstraints(width: innerWidth));
 
-    final double height = paragraph.height < (fontSize + 4)
-        ? (fontSize + 4)
-        : paragraph.height;
+    final double minTextHeight = fontSize + 4;
+    final double textHeight =
+        paragraph.height < minTextHeight ? minTextHeight : paragraph.height;
+    final double totalHeight = fixedHeight ?? (textHeight + (vPad * 2));
 
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.scale(scale, scale);
-    canvas.drawParagraph(paragraph, ui.Offset.zero);
+
+    final rect = ui.Rect.fromLTWH(0, 0, width, totalHeight);
+
+    if (bgColor != null) {
+      final Paint fillPaint = ui.Paint()..style = ui.PaintingStyle.fill;
+      if (gradientEndColor != null) {
+        fillPaint.shader = ui.Gradient.linear(
+          ui.Offset(0, 0),
+          ui.Offset(width, totalHeight),
+          [bgColor, gradientEndColor],
+        );
+      } else {
+        fillPaint.color = bgColor;
+      }
+
+      if (borderRadius > 0) {
+        canvas.drawRRect(
+          ui.RRect.fromRectAndRadius(rect, ui.Radius.circular(borderRadius)),
+          fillPaint,
+        );
+      } else {
+        canvas.drawRect(rect, fillPaint);
+      }
+    }
+
+    if (borderColor != null && borderWidth > 0) {
+      final borderPaint = ui.Paint()
+        ..color = borderColor
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = borderWidth;
+      final inset = borderWidth / 2;
+      if (borderRadius > 0) {
+        canvas.drawRRect(
+          ui.RRect.fromRectAndRadius(
+            rect.deflate(inset),
+            ui.Radius.circular((borderRadius - inset).clamp(0.0, 50.0)),
+          ),
+          borderPaint,
+        );
+      } else {
+        canvas.drawRect(rect.deflate(inset), borderPaint);
+      }
+    }
+
+    final double dy = fixedHeight != null
+        ? ((fixedHeight - paragraph.height) / 2).clamp(0.0, fixedHeight)
+        : vPad;
+
+    canvas.drawParagraph(paragraph, ui.Offset(hPad, dy));
 
     final picture = recorder.endRecording();
-    final int imgW = (width * scale).ceil().clamp(1, 4096);
-    final int imgH = (height * scale).ceil().clamp(1, 4096);
+    final int imgW = (width * scale).ceil().clamp(1, 4500);
+    final int imgH = (totalHeight * scale).ceil().clamp(1, 4500);
 
     final ui.Image image = await picture.toImage(imgW, imgH);
     final ByteData? byteData =
@@ -369,19 +427,30 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     return pw.Image(
       pw.MemoryImage(pngBytes),
       width: width,
-      height: height,
+      height: totalHeight,
       fit: pw.BoxFit.contain,
     );
+  }
+
+  String _formatTodayBangla() {
+    final now = DateTime.now();
+    final d = now.day.toString().padLeft(2, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    return '$d/$m/${now.year}';
   }
 
   Future<Uint8List> _buildPdfBytes() async {
     final isResultTab = _selectedIndex == 1;
     final isJunior = isJuniorPrimaryClass(_selectedClass);
     final doc = pw.Document();
+    final dateStr = _formatTodayBangla();
 
     if (!isResultTab) {
-      // A4 Portrait (595 pt width - 32 pt margin = 563 pt usable)
       final list = _sortByRoll(_latestStudents);
+      final totalCount = list.length;
+      final maleCount = list.where((s) => s.gender == 'ছেলে').length;
+      final femaleCount = list.where((s) => s.gender == 'মেয়ে').length;
+
       final headers = [
         'রোল',
         'শিক্ষার্থীর নাম',
@@ -390,41 +459,108 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         'লিঙ্গ',
         'মোবাইল',
       ];
-      const colWidths = [34.0, 132.0, 125.0, 125.0, 44.0, 80.0];
+      const colWidths = [38.0, 134.0, 122.0, 122.0, 48.0, 81.0];
 
-      final titleImg = await _paintBoxText(
-        _schoolName,
-        width: 540,
-        fontSize: 16,
+      final topRibbon = await _paintBoxText(
+        'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার অনুমোদিত প্রাথমিক শিক্ষা তথ্য বিবরণী',
+        width: 545,
+        fontSize: 8.5,
         isBold: true,
-        align: ui.TextAlign.center,
+        textColor: const ui.Color(0xFFFEF3C7),
+        bgColor: const ui.Color(0xFF064E3B),
+        gradientEndColor: const ui.Color(0xFF0F766E),
+        borderRadius: 4,
+        vPad: 3,
       );
-      final subTitleImg = await _paintBoxText(
-        'শিক্ষার্থী তালিকা - $_selectedClass ($_examName)',
-        width: 540,
-        fontSize: 11.5,
-        isBold: false,
-        align: ui.TextAlign.center,
+
+      final schoolBanner = await _paintBoxText(
+        _schoolName,
+        width: 545,
+        fontSize: 17.5,
+        isBold: true,
+        textColor: const ui.Color(0xFF042F2E),
+        bgColor: const ui.Color(0xFFCCFBF1),
+        gradientEndColor: const ui.Color(0xFFE0F2FE),
+        borderColor: const ui.Color(0xFF0F766E),
+        borderWidth: 1.5,
+        borderRadius: 7,
+        vPad: 7,
+      );
+
+      final subTitleBadge = await _paintBoxText(
+        'শিক্ষার্থী তালিকা — $_selectedClass  |  $_examName',
+        width: 545,
+        fontSize: 11.0,
+        isBold: true,
+        textColor: const ui.Color(0xFF78350F),
+        bgColor: const ui.Color(0xFFFEF3C7),
+        borderColor: const ui.Color(0xFFF59E0B),
+        borderWidth: 1.0,
+        borderRadius: 5,
+        vPad: 4,
+      );
+
+      final card1 = await _paintBoxText(
+        'মোট শিক্ষার্থী: $totalCount জন',
+        width: 175,
+        fontSize: 9.5,
+        isBold: true,
+        textColor: const ui.Color(0xFF064E3B),
+        bgColor: const ui.Color(0xFFECFDF5),
+        borderColor: const ui.Color(0xFF34D399),
+        borderWidth: 1.2,
+        borderRadius: 6,
+        vPad: 5,
+      );
+      final card2 = await _paintBoxText(
+        'ছেলে শিক্ষার্থী: $maleCount জন',
+        width: 175,
+        fontSize: 9.5,
+        isBold: true,
+        textColor: const ui.Color(0xFF1E3A8A),
+        bgColor: const ui.Color(0xFFEFF6FF),
+        borderColor: const ui.Color(0xFF60A5FA),
+        borderWidth: 1.2,
+        borderRadius: 6,
+        vPad: 5,
+      );
+      final card3 = await _paintBoxText(
+        'মেয়ে শিক্ষার্থী: $femaleCount জন',
+        width: 175,
+        fontSize: 9.5,
+        isBold: true,
+        textColor: const ui.Color(0xFF831843),
+        bgColor: const ui.Color(0xFFFDF2F8),
+        borderColor: const ui.Color(0xFFF472B6),
+        borderWidth: 1.2,
+        borderRadius: 6,
+        vPad: 5,
       );
 
       final headerWidgets = <pw.Widget>[];
       for (int i = 0; i < headers.length; i++) {
         headerWidgets.add(
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-            child: await _paintBoxText(
-              headers[i],
-              width: colWidths[i] - 6,
-              fontSize: 9.5,
-              isBold: true,
-              align: ui.TextAlign.center,
-            ),
+          await _paintBoxText(
+            headers[i],
+            width: colWidths[i],
+            fontSize: 9.5,
+            isBold: true,
+            textColor: const ui.Color(0xFFFFFFFF),
+            bgColor: const ui.Color(0xFF0F4C5C),
+            gradientEndColor: const ui.Color(0xFF0F766E),
+            vPad: 5.5,
           ),
         );
       }
 
       final bodyRows = <pw.TableRow>[];
-      for (final s in list) {
+      for (int rIdx = 0; rIdx < list.length; rIdx++) {
+        final s = list[rIdx];
+        final rowBg = rIdx % 2 == 1
+            ? const ui.Color(0xFFF0FDFA)
+            : const ui.Color(0xFFFFFFFF);
+        final isFemale = s.gender == 'মেয়ে';
+
         final values = [
           s.roll,
           s.name,
@@ -436,32 +572,70 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         final cells = <pw.Widget>[];
         for (int c = 0; c < values.length; c++) {
           final isLeft = c == 1 || c == 2 || c == 3;
+          ui.Color cellTextColor = const ui.Color(0xFF1E293B);
+          ui.Color cellBg = rowBg;
+          bool boldCell = c == 0 || c == 1;
+
+          if (c == 0) {
+            cellBg = const ui.Color(0xFFE6FFFA);
+            cellTextColor = const ui.Color(0xFF0F766E);
+          } else if (c == 4) {
+            boldCell = true;
+            if (isFemale) {
+              cellBg = const ui.Color(0xFFFCE7F3);
+              cellTextColor = const ui.Color(0xFF9D174D);
+            } else {
+              cellBg = const ui.Color(0xFFDBEAFE);
+              cellTextColor = const ui.Color(0xFF1E40AF);
+            }
+          }
+
           cells.add(
-            pw.Padding(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-              child: await _paintBoxText(
-                values[c],
-                width: colWidths[c] - 6,
-                fontSize: 9,
-                align: isLeft ? ui.TextAlign.left : ui.TextAlign.center,
-              ),
+            await _paintBoxText(
+              values[c],
+              width: colWidths[c],
+              fontSize: 9.0,
+              isBold: boldCell,
+              align: isLeft ? ui.TextAlign.left : ui.TextAlign.center,
+              textColor: cellTextColor,
+              bgColor: cellBg,
+              vPad: 4.5,
             ),
           );
         }
         bodyRows.add(pw.TableRow(children: cells));
       }
 
-      final sigClassImg = await _paintBoxText(
-        'শ্রেণি শিক্ষকের স্বাক্ষর',
-        width: 130,
+      final sigTeacher = await _paintBoxText(
+        'শ্রেণি শিক্ষকের স্বাক্ষর ও সিল',
+        width: 165,
         fontSize: 9.5,
-        align: ui.TextAlign.center,
+        isBold: true,
+        textColor: const ui.Color(0xFF0F172A),
+        bgColor: const ui.Color(0xFFF8FAFC),
+        borderColor: const ui.Color(0xFF94A3B8),
+        borderRadius: 5,
+        vPad: 5,
       );
-      final sigHeadImg = await _paintBoxText(
-        'প্রধান শিক্ষকের স্বাক্ষর',
-        width: 130,
+      final sigHead = await _paintBoxText(
+        'প্রধান শিক্ষকের স্বাক্ষর ও সিল',
+        width: 165,
         fontSize: 9.5,
-        align: ui.TextAlign.center,
+        isBold: true,
+        textColor: const ui.Color(0xFF0F172A),
+        bgColor: const ui.Color(0xFFF8FAFC),
+        borderColor: const ui.Color(0xFF94A3B8),
+        borderRadius: 5,
+        vPad: 5,
+      );
+      final footerBar = await _paintBoxText(
+        'অফিশিয়াল ডিজিটাল রিপোর্ট  •  প্রস্তুতির তারিখ: $dateStr',
+        width: 545,
+        fontSize: 8.5,
+        isBold: true,
+        align: ui.TextAlign.right,
+        textColor: const ui.Color(0xFF475569),
+        vPad: 2,
       );
 
       doc.addPage(
@@ -469,62 +643,61 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.all(16),
           build: (context) => [
-            pw.Center(
+            pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              padding: const pw.EdgeInsets.all(10),
               child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
-                  titleImg,
-                  pw.SizedBox(height: 2),
-                  subTitleImg,
+                  topRibbon,
+                  pw.SizedBox(height: 5),
+                  schoolBanner,
+                  pw.SizedBox(height: 5),
+                  subTitleBadge,
+                  pw.SizedBox(height: 7),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [card1, card2, card3],
+                  ),
+                  pw.SizedBox(height: 9),
+                  pw.Table(
+                    border: pw.TableBorder.all(
+                        color: PdfColors.teal700, width: 0.75),
+                    columnWidths: {
+                      for (int i = 0; i < colWidths.length; i++)
+                        i: pw.FixedColumnWidth(colWidths[i]),
+                    },
+                    children: [
+                      pw.TableRow(children: headerWidgets),
+                      ...bodyRows,
+                    ],
+                  ),
+                  pw.SizedBox(height: 26),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [sigTeacher, sigHead],
+                  ),
+                  pw.SizedBox(height: 6),
+                  footerBar,
                 ],
               ),
-            ),
-            pw.SizedBox(height: 10),
-            pw.Table(
-              border: pw.TableBorder.all(color: PdfColors.grey700, width: 0.7),
-              columnWidths: {
-                for (int i = 0; i < colWidths.length; i++)
-                  i: pw.FixedColumnWidth(colWidths[i]),
-              },
-              children: [
-                pw.TableRow(
-                  decoration: const pw.BoxDecoration(color: PdfColors.teal100),
-                  children: headerWidgets,
-                ),
-                ...bodyRows,
-              ],
-            ),
-            pw.SizedBox(height: 28),
-            pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Container(
-                  width: 130,
-                  decoration: const pw.BoxDecoration(
-                    border: pw.Border(
-                      top: pw.BorderSide(color: PdfColors.grey700, width: 0.7),
-                    ),
-                  ),
-                  padding: const pw.EdgeInsets.only(top: 4),
-                  child: sigClassImg,
-                ),
-                pw.Container(
-                  width: 130,
-                  decoration: const pw.BoxDecoration(
-                    border: pw.Border(
-                      top: pw.BorderSide(color: PdfColors.grey700, width: 0.7),
-                    ),
-                  ),
-                  padding: const pw.EdgeInsets.only(top: 4),
-                  child: sigHeadImg,
-                ),
-              ],
             ),
           ],
         ),
       );
     } else {
-      // A4 Landscape (842 pt width - 28 pt margin = 814 pt usable)
       final list = _sortMeritList(_latestStudents);
+      final totalStudents = list.length;
+      final passCount =
+          list.where((s) => s.failCountForClass(_selectedClass) == 0).length;
+      final failCountTotal = totalStudents - passCount;
+      final passRate = totalStudents == 0
+          ? '০%'
+          : '${((passCount / totalStudents) * 100).toStringAsFixed(1)}%';
+
       final headers = isJunior
           ? const [
               'মেধা',
@@ -553,46 +726,140 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             ];
 
       final colWidths = isJunior
-          ? [42.0, 42.0, 210.0, 62.0, 62.0, 78.0, 140.0, 62.0, 88.0]
-          : [38.0, 38.0, 180.0, 52.0, 54.0, 52.0, 54.0, 54.0, 50.0, 50.0, 58.0, 84.0];
+          ? [44.0, 40.0, 202.0, 58.0, 58.0, 76.0, 138.0, 62.0, 118.0]
+          : [40.0, 38.0, 174.0, 50.0, 52.0, 50.0, 52.0, 52.0, 48.0, 48.0, 58.0, 118.0];
 
-      final titleImg = await _paintBoxText(
-        _schoolName,
-        width: 780,
-        fontSize: 16,
+      final topRibbon = await _paintBoxText(
+        'একাডেমিক ফলাফল ও মেধা ক্রমপত্র — প্রিন্ট ও সংরক্ষণ কপি',
+        width: 794,
+        fontSize: 8.5,
         isBold: true,
-        align: ui.TextAlign.center,
+        textColor: const ui.Color(0xFFFEF3C7),
+        bgColor: const ui.Color(0xFF064E3B),
+        gradientEndColor: const ui.Color(0xFF0F766E),
+        borderRadius: 4,
+        vPad: 3,
       );
-      final subTitleImg = await _paintBoxText(
-        'ফলাফল ও মেধাতালিকা - $_selectedClass ($_examName)',
-        width: 780,
+
+      final schoolBanner = await _paintBoxText(
+        _schoolName,
+        width: 794,
+        fontSize: 18.0,
+        isBold: true,
+        textColor: const ui.Color(0xFF042F2E),
+        bgColor: const ui.Color(0xFFCCFBF1),
+        gradientEndColor: const ui.Color(0xFFE0F2FE),
+        borderColor: const ui.Color(0xFF0F766E),
+        borderWidth: 1.5,
+        borderRadius: 7,
+        vPad: 6.5,
+      );
+
+      final subTitleBadge = await _paintBoxText(
+        'ফলাফল ও মেধাতালিকা — $_selectedClass  |  $_examName',
+        width: 794,
         fontSize: 11.5,
-        isBold: false,
-        align: ui.TextAlign.center,
+        isBold: true,
+        textColor: const ui.Color(0xFF78350F),
+        bgColor: const ui.Color(0xFFFEF3C7),
+        borderColor: const ui.Color(0xFFF59E0B),
+        borderWidth: 1.0,
+        borderRadius: 5,
+        vPad: 4,
+      );
+
+      final sum1 = await _paintBoxText(
+        'মোট পরীক্ষার্থী: $totalStudents জন',
+        width: 192,
+        fontSize: 9.5,
+        isBold: true,
+        textColor: const ui.Color(0xFF0F172A),
+        bgColor: const ui.Color(0xFFF1F5F9),
+        borderColor: const ui.Color(0xFF64748B),
+        borderWidth: 1.2,
+        borderRadius: 6,
+        vPad: 4.5,
+      );
+      final sum2 = await _paintBoxText(
+        'উত্তীর্ণ (পাস): $passCount জন',
+        width: 192,
+        fontSize: 9.5,
+        isBold: true,
+        textColor: const ui.Color(0xFF14532D),
+        bgColor: const ui.Color(0xFFDCFCE7),
+        borderColor: const ui.Color(0xFF22C55E),
+        borderWidth: 1.2,
+        borderRadius: 6,
+        vPad: 4.5,
+      );
+      final sum3 = await _paintBoxText(
+        'অনুত্তীর্ণ (ফেল): $failCountTotal জন',
+        width: 192,
+        fontSize: 9.5,
+        isBold: true,
+        textColor: const ui.Color(0xFF7F1D1D),
+        bgColor: const ui.Color(0xFFFEE2E2),
+        borderColor: const ui.Color(0xFFEF4444),
+        borderWidth: 1.2,
+        borderRadius: 6,
+        vPad: 4.5,
+      );
+      final sum4 = await _paintBoxText(
+        'পাসের হার: $passRate',
+        width: 192,
+        fontSize: 9.5,
+        isBold: true,
+        textColor: const ui.Color(0xFF312E81),
+        bgColor: const ui.Color(0xFFEEF2FF),
+        borderColor: const ui.Color(0xFF6366F1),
+        borderWidth: 1.2,
+        borderRadius: 6,
+        vPad: 4.5,
       );
 
       final headerWidgets = <pw.Widget>[];
       for (int i = 0; i < headers.length; i++) {
         headerWidgets.add(
-          pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-            child: await _paintBoxText(
-              headers[i],
-              width: colWidths[i] - 4,
-              fontSize: 8.8,
-              isBold: true,
-              align: ui.TextAlign.center,
-            ),
+          await _paintBoxText(
+            headers[i],
+            width: colWidths[i],
+            fontSize: 8.8,
+            isBold: true,
+            textColor: const ui.Color(0xFFFFFFFF),
+            bgColor: const ui.Color(0xFF0F4C5C),
+            gradientEndColor: const ui.Color(0xFF0F766E),
+            vPad: 5,
           ),
         );
       }
 
       final bodyRows = <pw.TableRow>[];
+      int passRankCounter = 0;
       for (int index = 0; index < list.length; index++) {
         final s = list[index];
         final fails = s.failCountForClass(_selectedClass);
         final total = s.totalMarksForClass(_selectedClass);
-        final status = fails == 0 ? 'পাস' : '$fails ফেল';
+        final isPass = fails == 0;
+        if (isPass) passRankCounter++;
+
+        final statusText = isPass ? 'উত্তীর্ণ (পাস)' : '$fails বিষয়ে ফেল';
+
+        final rawMarks = isJunior
+            ? [
+                s.bangla,
+                s.english,
+                s.math,
+                s.combinedPrimaryMarks,
+              ]
+            : [
+                s.bangla,
+                s.english,
+                s.math,
+                s.science,
+                s.bgs,
+                s.religionMarks,
+                s.arts,
+              ];
 
         final values = isJunior
             ? [
@@ -604,7 +871,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                 '${s.math}',
                 '${s.combinedPrimaryMarks}',
                 '$total',
-                status,
+                statusText,
               ]
             : [
                 '${index + 1}',
@@ -618,45 +885,122 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                 '${s.religionMarks}',
                 '${s.arts}',
                 '$total',
-                status,
+                statusText,
               ];
+
+        final rowBg = isPass
+            ? (index % 2 == 1
+                ? const ui.Color(0xFFF8FAFC)
+                : const ui.Color(0xFFFFFFFF))
+            : const ui.Color(0xFFFFF1F2);
 
         final cells = <pw.Widget>[];
         for (int c = 0; c < values.length; c++) {
           final isLeft = c == 2;
-          final isBoldCol = c == 0 || c == values.length - 2;
-          final isFailCell = (c == values.length - 1 && fails > 0);
+          final isMeritCol = c == 0;
+          final isTotalCol = c == values.length - 2;
+          final isStatusCol = c == values.length - 1;
+
+          int? subjectMark;
+          if (c >= 3 && c < 3 + rawMarks.length) {
+            subjectMark = rawMarks[c - 3];
+          }
+          final isSubjectFail = subjectMark != null && subjectMark < 35;
+
+          ui.Color cellBg = rowBg;
+          ui.Color cellText = const ui.Color(0xFF0F172A);
+          bool boldCell = isMeritCol || isTotalCol;
+
+          if (isMeritCol && isPass) {
+            if (passRankCounter == 1) {
+              cellBg = const ui.Color(0xFFFEF08A);
+              cellText = const ui.Color(0xFF854D0E);
+              boldCell = true;
+            } else if (passRankCounter == 2) {
+              cellBg = const ui.Color(0xFFBAE6FD);
+              cellText = const ui.Color(0xFF0369A1);
+              boldCell = true;
+            } else if (passRankCounter == 3) {
+              cellBg = const ui.Color(0xFFDDD6FE);
+              cellText = const ui.Color(0xFF5B21B6);
+              boldCell = true;
+            }
+          }
+
+          if (isSubjectFail) {
+            cellBg = const ui.Color(0xFFFEE2E2);
+            cellText = const ui.Color(0xFFB91C1C);
+            boldCell = true;
+          }
+
+          if (isTotalCol) {
+            boldCell = true;
+            if (isPass) {
+              cellBg = const ui.Color(0xFFF0FDF4);
+              cellText = const ui.Color(0xFF166534);
+            } else {
+              cellBg = const ui.Color(0xFFFEE2E2);
+              cellText = const ui.Color(0xFFB91C1C);
+            }
+          }
+
+          if (isStatusCol) {
+            boldCell = true;
+            if (isPass) {
+              cellBg = const ui.Color(0xFFBBF7D0);
+              cellText = const ui.Color(0xFF14532D);
+            } else {
+              cellBg = const ui.Color(0xFFFECACA);
+              cellText = const ui.Color(0xFF991B1B);
+            }
+          }
 
           cells.add(
-            pw.Padding(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 3.5),
-              child: await _paintBoxText(
-                values[c],
-                width: colWidths[c] - 4,
-                fontSize: 8.8,
-                isBold: isBoldCol || isFailCell,
-                align: isLeft ? ui.TextAlign.left : ui.TextAlign.center,
-                textColor: isFailCell
-                    ? const ui.Color(0xFFC62828)
-                    : const ui.Color(0xFF111111),
-              ),
+            await _paintBoxText(
+              values[c],
+              width: colWidths[c],
+              fontSize: 8.8,
+              isBold: boldCell,
+              align: isLeft ? ui.TextAlign.left : ui.TextAlign.center,
+              textColor: cellText,
+              bgColor: cellBg,
+              vPad: 4.0,
             ),
           );
         }
         bodyRows.add(pw.TableRow(children: cells));
       }
 
-      final sigClassImg = await _paintBoxText(
-        'শ্রেণি শিক্ষকের স্বাক্ষর',
-        width: 140,
+      final sigTeacher = await _paintBoxText(
+        'শ্রেণি শিক্ষকের স্বাক্ষর ও সিল',
+        width: 185,
         fontSize: 9.5,
-        align: ui.TextAlign.center,
+        isBold: true,
+        textColor: const ui.Color(0xFF0F172A),
+        bgColor: const ui.Color(0xFFF8FAFC),
+        borderColor: const ui.Color(0xFF94A3B8),
+        borderRadius: 5,
+        vPad: 5,
       );
-      final sigHeadImg = await _paintBoxText(
-        'প্রধান শিক্ষকের স্বাক্ষর',
-        width: 140,
+      final sigHead = await _paintBoxText(
+        'প্রধান শিক্ষকের স্বাক্ষর ও সিল',
+        width: 185,
         fontSize: 9.5,
-        align: ui.TextAlign.center,
+        isBold: true,
+        textColor: const ui.Color(0xFF0F172A),
+        bgColor: const ui.Color(0xFFF8FAFC),
+        borderColor: const ui.Color(0xFF94A3B8),
+        borderRadius: 5,
+        vPad: 5,
+      );
+      final footerBar = await _paintBoxText(
+        'অফিশিয়াল ফলাফল বিবরণী  •  প্রস্তুতির তারিখ: $dateStr',
+        width: 794,
+        fontSize: 8.5,
+        isBold: true,
+        align: ui.TextAlign.right,
+        textColor: const ui.Color(0xFF475569),
+        vPad: 2,
       );
 
       doc.addPage(
@@ -664,55 +1008,47 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
           pageFormat: PdfPageFormat.a4.landscape,
           margin: const pw.EdgeInsets.all(14),
           build: (context) => [
-            pw.Center(
+            pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              padding: const pw.EdgeInsets.all(10),
               child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
-                  titleImg,
-                  pw.SizedBox(height: 2),
-                  subTitleImg,
+                  topRibbon,
+                  pw.SizedBox(height: 5),
+                  schoolBanner,
+                  pw.SizedBox(height: 5),
+                  subTitleBadge,
+                  pw.SizedBox(height: 7),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [sum1, sum2, sum3, sum4],
+                  ),
+                  pw.SizedBox(height: 9),
+                  pw.Table(
+                    border: pw.TableBorder.all(
+                        color: PdfColors.teal700, width: 0.75),
+                    columnWidths: {
+                      for (int i = 0; i < colWidths.length; i++)
+                        i: pw.FixedColumnWidth(colWidths[i]),
+                    },
+                    children: [
+                      pw.TableRow(children: headerWidgets),
+                      ...bodyRows,
+                    ],
+                  ),
+                  pw.SizedBox(height: 24),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [sigTeacher, sigHead],
+                  ),
+                  pw.SizedBox(height: 6),
+                  footerBar,
                 ],
               ),
-            ),
-            pw.SizedBox(height: 10),
-            pw.Table(
-              border: pw.TableBorder.all(color: PdfColors.grey700, width: 0.7),
-              columnWidths: {
-                for (int i = 0; i < colWidths.length; i++)
-                  i: pw.FixedColumnWidth(colWidths[i]),
-              },
-              children: [
-                pw.TableRow(
-                  decoration: const pw.BoxDecoration(color: PdfColors.teal100),
-                  children: headerWidgets,
-                ),
-                ...bodyRows,
-              ],
-            ),
-            pw.SizedBox(height: 24),
-            pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Container(
-                  width: 140,
-                  decoration: const pw.BoxDecoration(
-                    border: pw.Border(
-                      top: pw.BorderSide(color: PdfColors.grey700, width: 0.7),
-                    ),
-                  ),
-                  padding: const pw.EdgeInsets.only(top: 4),
-                  child: sigClassImg,
-                ),
-                pw.Container(
-                  width: 140,
-                  decoration: const pw.BoxDecoration(
-                    border: pw.Border(
-                      top: pw.BorderSide(color: PdfColors.grey700, width: 0.7),
-                    ),
-                  ),
-                  padding: const pw.EdgeInsets.only(top: 4),
-                  child: sigHeadImg,
-                ),
-              ],
             ),
           ],
         ),
