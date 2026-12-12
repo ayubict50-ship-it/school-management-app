@@ -19,11 +19,25 @@ jobs:
           name: Get Flutter packages
           command: flutter pub get
       - run:
+          name: Install Ninja and CMake
+          command: |
+            sudo apt-get update && sudo apt-get install -y ninja-build cmake
+            NINJA_PATH=$(which ninja)
+            echo "Ninja found at: $NINJA_PATH"
+            if [ -d "$ANDROID_HOME/cmake" ]; then
+              for d in "$ANDROID_HOME/cmake"/*/bin; do
+                if [ -d "$d" ]; then
+                  ln -sf "$NINJA_PATH" "$d/ninja"
+                fi
+              done
+            fi
+            ninja --version
+      - run:
           name: Decode permanent keystore
           command: |
             mkdir -p android/app
             echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
-            cat \<<EOF > android/key.properties
+            cat <<EOF > android/key.properties
             storePassword=$KEYSTORE_PASSWORD
             keyPassword=$KEY_PASSWORD
             keyAlias=$KEY_ALIAS
