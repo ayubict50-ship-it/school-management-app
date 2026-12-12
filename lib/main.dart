@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -315,20 +315,72 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     });
   }
 
-  Future<Uint8List> _buildPdfBytes() async {
-    final fontData = await rootBundle.load('assets/fonts/NikoshBAN.ttf');
-    final nikoshFont = pw.Font.ttf(fontData);
-    final isResultTab = _selectedIndex == 1;
-    final isJunior = isJuniorPrimaryClass(_selectedClass);
+  /// বক্স পেইন্টিং হেল্পার: Flutter Canvas দিয়ে বাংলা লেখা এঁকে হাই-রেজোলিউশন PDF বক্স তৈরি করে
+  Future<pw.Widget> _paintBoxText(
+    String text, {
+    required double width,
+    double fontSize = 9.5,
+    bool isBold = false,
+    ui.TextAlign align = ui.TextAlign.center,
+    ui.Color textColor = const ui.Color(0xFF111111),
+  }) async {
+    final safeText = text.trim().isEmpty ? ' ' : text;
+    const double scale = 3.0; // ৩ গুণ রেজোলিউশন যাতে প্রিন্টে লেখা একদম ঝকঝকে থাকে
 
-    final doc = pw.Document(
-      theme: pw.ThemeData.withFont(
-        base: nikoshFont,
-        bold: nikoshFont,
-      ),
+    final paragraphStyle = ui.ParagraphStyle(
+      textAlign: align,
+      fontSize: fontSize,
+      fontWeight: isBold ? ui.FontWeight.bold : ui.FontWeight.normal,
     );
 
+    final textStyle = ui.TextStyle(
+      color: textColor,
+      fontSize: fontSize,
+      fontWeight: isBold ? ui.FontWeight.bold : ui.FontWeight.normal,
+    );
+
+    final builder = ui.ParagraphBuilder(paragraphStyle)
+      ..pushStyle(textStyle)
+      ..addText(safeText);
+
+    final paragraph = builder.build();
+    paragraph.layout(ui.ParagraphConstraints(width: width));
+
+    final double height = paragraph.height < (fontSize + 4)
+        ? (fontSize + 4)
+        : paragraph.height;
+
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.scale(scale, scale);
+    canvas.drawParagraph(paragraph, ui.Offset.zero);
+
+    final picture = recorder.endRecording();
+    final int imgW = (width * scale).ceil().clamp(1, 4096);
+    final int imgH = (height * scale).ceil().clamp(1, 4096);
+
+    final ui.Image image = await picture.toImage(imgW, imgH);
+    final ByteData? byteData =
+        await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+
+    final Uint8List pngBytes = byteData!.buffer.asUint8List();
+    return pw.Image(
+      pw.MemoryImage(pngBytes),
+      width: width,
+      height: height,
+      fit: pw.BoxFit.contain,
+    );
+  }
+
+  Future<Uint8List> _buildPdfBytes() async {
+    final isResultTab = _selectedIndex == 1;
+    final isJunior = isJuniorPrimaryClass(_selectedClass);
+    final doc = pw.Document();
+
     if (!isResultTab) {
+      // A4 Portrait (595 pt width - 32 pt margin = 563 pt usable)
       final list = _sortByRoll(_latestStudents);
       final headers = [
         'রোল',
@@ -338,18 +390,79 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         'লিঙ্গ',
         'মোবাইল',
       ];
-      final rows = list
-          .map(
-            (s) => [
-              s.roll,
-              s.name,
-              s.fatherName,
-              s.motherName,
-              s.gender,
-              s.phone,
-            ],
-          )
-          .toList();
+      const colWidths = [34.0, 132.0, 125.0, 125.0, 44.0, 80.0];
+
+      final titleImg = await _paintBoxText(
+        _schoolName,
+        width: 540,
+        fontSize: 16,
+        isBold: true,
+        align: ui.TextAlign.center,
+      );
+      final subTitleImg = await _paintBoxText(
+        'শিক্ষার্থী তালিকা - $_selectedClass ($_examName)',
+        width: 540,
+        fontSize: 11.5,
+        isBold: false,
+        align: ui.TextAlign.center,
+      );
+
+      final headerWidgets = <pw.Widget>[];
+      for (int i = 0; i < headers.length; i++) {
+        headerWidgets.add(
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+            child: await _paintBoxText(
+              headers[i],
+              width: colWidths[i] - 6,
+              fontSize: 9.5,
+              isBold: true,
+              align: ui.TextAlign.center,
+            ),
+          ),
+        );
+      }
+
+      final bodyRows = <pw.TableRow>[];
+      for (final s in list) {
+        final values = [
+          s.roll,
+          s.name,
+          s.fatherName,
+          s.motherName,
+          s.gender,
+          s.phone,
+        ];
+        final cells = <pw.Widget>[];
+        for (int c = 0; c < values.length; c++) {
+          final isLeft = c == 1 || c == 2 || c == 3;
+          cells.add(
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+              child: await _paintBoxText(
+                values[c],
+                width: colWidths[c] - 6,
+                fontSize: 9,
+                align: isLeft ? ui.TextAlign.left : ui.TextAlign.center,
+              ),
+            ),
+          );
+        }
+        bodyRows.add(pw.TableRow(children: cells));
+      }
+
+      final sigClassImg = await _paintBoxText(
+        'শ্রেণি শিক্ষকের স্বাক্ষর',
+        width: 130,
+        fontSize: 9.5,
+        align: ui.TextAlign.center,
+      );
+      final sigHeadImg = await _paintBoxText(
+        'প্রধান শিক্ষকের স্বাক্ষর',
+        width: 130,
+        fontSize: 9.5,
+        align: ui.TextAlign.center,
+      );
 
       doc.addPage(
         pw.MultiPage(
@@ -359,19 +472,9 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Center(
               child: pw.Column(
                 children: [
-                  pw.Text(
-                    _schoolName,
-                    style: pw.TextStyle(
-                      font: nikoshFont,
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
+                  titleImg,
                   pw.SizedBox(height: 2),
-                  pw.Text(
-                    'শিক্ষার্থী তালিকা - $_selectedClass ($_examName)',
-                    style: pw.TextStyle(font: nikoshFont, fontSize: 11.5),
-                  ),
+                  subTitleImg,
                 ],
               ),
             ),
@@ -379,55 +482,18 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Table(
               border: pw.TableBorder.all(color: PdfColors.grey700, width: 0.7),
               columnWidths: {
-                0: const pw.FixedColumnWidth(36),
-                1: const pw.FlexColumnWidth(2.0),
-                2: const pw.FlexColumnWidth(1.8),
-                3: const pw.FlexColumnWidth(1.8),
-                4: const pw.FixedColumnWidth(46),
-                5: const pw.FixedColumnWidth(72),
+                for (int i = 0; i < colWidths.length; i++)
+                  i: pw.FixedColumnWidth(colWidths[i]),
               },
               children: [
                 pw.TableRow(
                   decoration: const pw.BoxDecoration(color: PdfColors.teal100),
-                  children: headers
-                      .map(
-                        (h) => pw.Padding(
-                          padding: const pw.EdgeInsets.symmetric(
-                              horizontal: 4, vertical: 5),
-                          child: pw.Text(
-                            h,
-                            textAlign: pw.TextAlign.center,
-                            style: pw.TextStyle(
-                              font: nikoshFont,
-                              fontSize: 9.5,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
+                  children: headerWidgets,
                 ),
-                ...rows.map(
-                  (r) => pw.TableRow(
-                    children: List.generate(r.length, (colIdx) {
-                      final align = (colIdx == 1 || colIdx == 2 || colIdx == 3)
-                          ? pw.TextAlign.left
-                          : pw.TextAlign.center;
-                      return pw.Padding(
-                        padding: const pw.EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 4),
-                        child: pw.Text(
-                          r[colIdx],
-                          textAlign: align,
-                          style: pw.TextStyle(font: nikoshFont, fontSize: 9),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
+                ...bodyRows,
               ],
             ),
-            pw.SizedBox(height: 24),
+            pw.SizedBox(height: 28),
             pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
@@ -439,11 +505,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     ),
                   ),
                   padding: const pw.EdgeInsets.only(top: 4),
-                  child: pw.Text(
-                    'শ্রেণি শিক্ষকের স্বাক্ষর',
-                    textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(font: nikoshFont, fontSize: 9),
-                  ),
+                  child: sigClassImg,
                 ),
                 pw.Container(
                   width: 130,
@@ -453,11 +515,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     ),
                   ),
                   padding: const pw.EdgeInsets.only(top: 4),
-                  child: pw.Text(
-                    'প্রধান শিক্ষকের স্বাক্ষর',
-                    textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(font: nikoshFont, fontSize: 9),
-                  ),
+                  child: sigHeadImg,
                 ),
               ],
             ),
@@ -465,15 +523,16 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
         ),
       );
     } else {
+      // A4 Landscape (842 pt width - 28 pt margin = 814 pt usable)
       final list = _sortMeritList(_latestStudents);
       final headers = isJunior
           ? const [
               'মেধা',
               'রোল',
-              'নাম',
+              'শিক্ষার্থীর নাম',
               'বাংলা',
               'ইংরেজি',
-              'গণিত',
+              'প্রাথমিক গণিত',
               'চারু, ধর্ম ও পরিবেশ',
               'মোট',
               'অবস্থা',
@@ -481,7 +540,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
           : const [
               'মেধা',
               'রোল',
-              'নাম',
+              'শিক্ষার্থীর নাম',
               'বাংলা',
               'ইংরেজি',
               'গণিত',
@@ -493,41 +552,112 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
               'অবস্থা',
             ];
 
-      final rows = List.generate(list.length, (index) {
+      final colWidths = isJunior
+          ? [42.0, 42.0, 210.0, 62.0, 62.0, 78.0, 140.0, 62.0, 88.0]
+          : [38.0, 38.0, 180.0, 52.0, 54.0, 52.0, 54.0, 54.0, 50.0, 50.0, 58.0, 84.0];
+
+      final titleImg = await _paintBoxText(
+        _schoolName,
+        width: 780,
+        fontSize: 16,
+        isBold: true,
+        align: ui.TextAlign.center,
+      );
+      final subTitleImg = await _paintBoxText(
+        'ফলাফল ও মেধাতালিকা - $_selectedClass ($_examName)',
+        width: 780,
+        fontSize: 11.5,
+        isBold: false,
+        align: ui.TextAlign.center,
+      );
+
+      final headerWidgets = <pw.Widget>[];
+      for (int i = 0; i < headers.length; i++) {
+        headerWidgets.add(
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+            child: await _paintBoxText(
+              headers[i],
+              width: colWidths[i] - 4,
+              fontSize: 8.8,
+              isBold: true,
+              align: ui.TextAlign.center,
+            ),
+          ),
+        );
+      }
+
+      final bodyRows = <pw.TableRow>[];
+      for (int index = 0; index < list.length; index++) {
         final s = list[index];
         final fails = s.failCountForClass(_selectedClass);
         final total = s.totalMarksForClass(_selectedClass);
         final status = fails == 0 ? 'পাস' : '$fails ফেল';
 
-        if (isJunior) {
-          return [
-            '${index + 1}',
-            s.roll,
-            s.name,
-            '${s.bangla}',
-            '${s.english}',
-            '${s.math}',
-            '${s.combinedPrimaryMarks}',
-            '$total',
-            status,
-          ];
-        } else {
-          return [
-            '${index + 1}',
-            s.roll,
-            s.name,
-            '${s.bangla}',
-            '${s.english}',
-            '${s.math}',
-            '${s.science}',
-            '${s.bgs}',
-            '${s.religionMarks}',
-            '${s.arts}',
-            '$total',
-            status,
-          ];
+        final values = isJunior
+            ? [
+                '${index + 1}',
+                s.roll,
+                s.name,
+                '${s.bangla}',
+                '${s.english}',
+                '${s.math}',
+                '${s.combinedPrimaryMarks}',
+                '$total',
+                status,
+              ]
+            : [
+                '${index + 1}',
+                s.roll,
+                s.name,
+                '${s.bangla}',
+                '${s.english}',
+                '${s.math}',
+                '${s.science}',
+                '${s.bgs}',
+                '${s.religionMarks}',
+                '${s.arts}',
+                '$total',
+                status,
+              ];
+
+        final cells = <pw.Widget>[];
+        for (int c = 0; c < values.length; c++) {
+          final isLeft = c == 2;
+          final isBoldCol = c == 0 || c == values.length - 2;
+          final isFailCell = (c == values.length - 1 && fails > 0);
+
+          cells.add(
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 3.5),
+              child: await _paintBoxText(
+                values[c],
+                width: colWidths[c] - 4,
+                fontSize: 8.8,
+                isBold: isBoldCol || isFailCell,
+                align: isLeft ? ui.TextAlign.left : ui.TextAlign.center,
+                textColor: isFailCell
+                    ? const ui.Color(0xFFC62828)
+                    : const ui.Color(0xFF111111),
+              ),
+            ),
+          );
         }
-      });
+        bodyRows.add(pw.TableRow(children: cells));
+      }
+
+      final sigClassImg = await _paintBoxText(
+        'শ্রেণি শিক্ষকের স্বাক্ষর',
+        width: 140,
+        fontSize: 9.5,
+        align: ui.TextAlign.center,
+      );
+      final sigHeadImg = await _paintBoxText(
+        'প্রধান শিক্ষকের স্বাক্ষর',
+        width: 140,
+        fontSize: 9.5,
+        align: ui.TextAlign.center,
+      );
 
       doc.addPage(
         pw.MultiPage(
@@ -537,99 +667,28 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Center(
               child: pw.Column(
                 children: [
-                  pw.Text(
-                    _schoolName,
-                    style: pw.TextStyle(
-                      font: nikoshFont,
-                      fontSize: 16,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
+                  titleImg,
                   pw.SizedBox(height: 2),
-                  pw.Text(
-                    'ফলাফল ও মেধাতালিকা - $_selectedClass ($_examName)',
-                    style: pw.TextStyle(font: nikoshFont, fontSize: 11.5),
-                  ),
+                  subTitleImg,
                 ],
               ),
             ),
             pw.SizedBox(height: 10),
             pw.Table(
               border: pw.TableBorder.all(color: PdfColors.grey700, width: 0.7),
-              columnWidths: isJunior
-                  ? {
-                      0: const pw.FixedColumnWidth(34),
-                      1: const pw.FixedColumnWidth(34),
-                      2: const pw.FlexColumnWidth(2.2),
-                      3: const pw.FixedColumnWidth(42),
-                      4: const pw.FixedColumnWidth(46),
-                      5: const pw.FixedColumnWidth(42),
-                      6: const pw.FlexColumnWidth(1.5),
-                      7: const pw.FixedColumnWidth(46),
-                      8: const pw.FixedColumnWidth(52),
-                    }
-                  : {
-                      0: const pw.FixedColumnWidth(32),
-                      1: const pw.FixedColumnWidth(32),
-                      2: const pw.FlexColumnWidth(2.0),
-                      3: const pw.FixedColumnWidth(38),
-                      4: const pw.FixedColumnWidth(42),
-                      5: const pw.FixedColumnWidth(38),
-                      6: const pw.FixedColumnWidth(38),
-                      7: const pw.FixedColumnWidth(38),
-                      8: const pw.FixedColumnWidth(36),
-                      9: const pw.FixedColumnWidth(36),
-                      10: const pw.FixedColumnWidth(44),
-                      11: const pw.FixedColumnWidth(48),
-                    },
+              columnWidths: {
+                for (int i = 0; i < colWidths.length; i++)
+                  i: pw.FixedColumnWidth(colWidths[i]),
+              },
               children: [
                 pw.TableRow(
                   decoration: const pw.BoxDecoration(color: PdfColors.teal100),
-                  children: headers
-                      .map(
-                        (h) => pw.Padding(
-                          padding: const pw.EdgeInsets.symmetric(
-                              horizontal: 3, vertical: 4),
-                          child: pw.Text(
-                            h,
-                            textAlign: pw.TextAlign.center,
-                            style: pw.TextStyle(
-                              font: nikoshFont,
-                              fontSize: 8.5,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
+                  children: headerWidgets,
                 ),
-                ...rows.map(
-                  (r) => pw.TableRow(
-                    children: List.generate(r.length, (colIdx) {
-                      final align =
-                          colIdx == 2 ? pw.TextAlign.left : pw.TextAlign.center;
-                      final isBoldCol = colIdx == 0 || colIdx == r.length - 2;
-                      return pw.Padding(
-                        padding: const pw.EdgeInsets.symmetric(
-                            horizontal: 3, vertical: 3.5),
-                        child: pw.Text(
-                          r[colIdx],
-                          textAlign: align,
-                          style: pw.TextStyle(
-                            font: nikoshFont,
-                            fontSize: 8.5,
-                            fontWeight: isBoldCol
-                                ? pw.FontWeight.bold
-                                : pw.FontWeight.normal,
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
+                ...bodyRows,
               ],
             ),
-            pw.SizedBox(height: 22),
+            pw.SizedBox(height: 24),
             pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
@@ -641,11 +700,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     ),
                   ),
                   padding: const pw.EdgeInsets.only(top: 4),
-                  child: pw.Text(
-                    'শ্রেণি শিক্ষকের স্বাক্ষর',
-                    textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(font: nikoshFont, fontSize: 9),
-                  ),
+                  child: sigClassImg,
                 ),
                 pw.Container(
                   width: 140,
@@ -655,11 +710,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     ),
                   ),
                   padding: const pw.EdgeInsets.only(top: 4),
-                  child: pw.Text(
-                    'প্রধান শিক্ষকের স্বাক্ষর',
-                    textAlign: pw.TextAlign.center,
-                    style: pw.TextStyle(font: nikoshFont, fontSize: 9),
-                  ),
+                  child: sigHeadImg,
                 ),
               ],
             ),
