@@ -66,12 +66,15 @@ class StudentRecord {
   final String id;
   String roll;
   String name;
-  String fatherName;
-  String motherName;
-  String motherBkashNagad;
-  String phone;
+  String birthRegNo;
   String dateOfBirth;
   String gender;
+  String fatherName;
+  String fatherNid;
+  String motherName;
+  String motherNid;
+  String motherBkashNagad;
+  String phone;
   String previousSchool;
   String address;
   String religionSubject;
@@ -88,12 +91,15 @@ class StudentRecord {
     required this.id,
     required this.roll,
     required this.name,
-    required this.fatherName,
-    required this.motherName,
-    required this.motherBkashNagad,
-    required this.phone,
+    required this.birthRegNo,
     required this.dateOfBirth,
     required this.gender,
+    required this.fatherName,
+    required this.fatherNid,
+    required this.motherName,
+    required this.motherNid,
+    required this.motherBkashNagad,
+    required this.phone,
     required this.previousSchool,
     required this.address,
     required this.religionSubject,
@@ -152,12 +158,15 @@ class StudentRecord {
       id: doc.id,
       roll: (data['roll'] ?? '').toString(),
       name: (data['name'] ?? '').toString(),
-      fatherName: (data['fatherName'] ?? '').toString(),
-      motherName: (data['motherName'] ?? '').toString(),
-      motherBkashNagad: (data['motherBkashNagad'] ?? '').toString(),
-      phone: (data['phone'] ?? '').toString(),
+      birthRegNo: (data['birthRegNo'] ?? '').toString(),
       dateOfBirth: (data['dateOfBirth'] ?? '').toString(),
       gender: (data['gender'] ?? 'ছেলে').toString(),
+      fatherName: (data['fatherName'] ?? '').toString(),
+      fatherNid: (data['fatherNid'] ?? '').toString(),
+      motherName: (data['motherName'] ?? '').toString(),
+      motherNid: (data['motherNid'] ?? '').toString(),
+      motherBkashNagad: (data['motherBkashNagad'] ?? '').toString(),
+      phone: (data['phone'] ?? '').toString(),
       previousSchool: (data['previousSchool'] ?? '').toString(),
       address: (data['address'] ?? '').toString(),
       religionSubject:
@@ -1219,15 +1228,21 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     final isJunior = isJuniorPrimaryClass(_selectedClass);
     final rollCtrl = TextEditingController(text: existingStudent?.roll ?? '');
     final nameCtrl = TextEditingController(text: existingStudent?.name ?? '');
+    final birthRegCtrl =
+        TextEditingController(text: existingStudent?.birthRegNo ?? '');
+    final dobCtrl =
+        TextEditingController(text: existingStudent?.dateOfBirth ?? '');
     final fatherCtrl =
         TextEditingController(text: existingStudent?.fatherName ?? '');
+    final fatherNidCtrl =
+        TextEditingController(text: existingStudent?.fatherNid ?? '');
     final motherCtrl =
         TextEditingController(text: existingStudent?.motherName ?? '');
+    final motherNidCtrl =
+        TextEditingController(text: existingStudent?.motherNid ?? '');
     final motherBkashNagadCtrl =
         TextEditingController(text: existingStudent?.motherBkashNagad ?? '');
     final phoneCtrl = TextEditingController(text: existingStudent?.phone ?? '');
-    final dobCtrl =
-        TextEditingController(text: existingStudent?.dateOfBirth ?? '');
     final prevSchoolCtrl =
         TextEditingController(text: existingStudent?.previousSchool ?? '');
     final addressCtrl =
@@ -1250,10 +1265,9 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
               children: [
                 _textField(rollCtrl, 'রোল নম্বর', isNumber: true),
                 _textField(nameCtrl, 'শিক্ষার্থীর পূর্ণ নাম'),
-                _textField(fatherCtrl, 'পিতার নাম'),
-                _textField(motherCtrl, 'মাতার নাম'),
-                _textField(motherBkashNagadCtrl, 'মাতার বিকাশ / নগদ নম্বর',
+                _textField(birthRegCtrl, 'শিক্ষার্থীর জন্ম নিবন্ধন নম্বর',
                     isNumber: true),
+                _textField(dobCtrl, 'জন্ম তারিখ (dd/mm/yyyy)'),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: selectedGender,
@@ -1268,7 +1282,12 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     }
                   },
                 ),
-                _textField(dobCtrl, 'জন্মতারিখ'),
+                _textField(fatherCtrl, 'পিতার নাম'),
+                _textField(fatherNidCtrl, 'পিতার এনআইডি নম্বর', isNumber: true),
+                _textField(motherCtrl, 'মাতার নাম'),
+                _textField(motherNidCtrl, 'মাতার এনআইডি নম্বর', isNumber: true),
+                _textField(motherBkashNagadCtrl, 'মাতার বিকাশ / নগদ নম্বর',
+                    isNumber: true),
                 _textField(phoneCtrl, 'অভিভাবকের মোবাইল নম্বর', isNumber: true),
                 if (!isJunior) ...[
                   const SizedBox(height: 12),
@@ -1335,11 +1354,14 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                 final dataMap = {
                   'roll': rollCtrl.text.trim(),
                   'name': nameCtrl.text.trim(),
-                  'fatherName': fatherCtrl.text.trim(),
-                  'motherName': motherCtrl.text.trim(),
-                  'motherBkashNagad': motherBkashNagadCtrl.text.trim(),
-                  'gender': selectedGender,
+                  'birthRegNo': birthRegCtrl.text.trim(),
                   'dateOfBirth': dobCtrl.text.trim(),
+                  'gender': selectedGender,
+                  'fatherName': fatherCtrl.text.trim(),
+                  'fatherNid': fatherNidCtrl.text.trim(),
+                  'motherName': motherCtrl.text.trim(),
+                  'motherNid': motherNidCtrl.text.trim(),
+                  'motherBkashNagad': motherBkashNagadCtrl.text.trim(),
                   'phone': phoneCtrl.text.trim(),
                   'religionSubject': selectedReligion,
                   'previousSchool': prevSchoolCtrl.text.trim(),
@@ -1562,13 +1584,17 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (s.fatherName.isNotEmpty) Text('পিতা: ${s.fatherName}'),
-                if (s.motherName.isNotEmpty) Text('মাতা: ${s.motherName}'),
-                if (s.motherBkashNagad.isNotEmpty)
-                  Text('মাতার বিকাশ/নগদ: ${s.motherBkashNagad}'),
+                if (s.birthRegNo.isNotEmpty)
+                  Text('জন্ম নিবন্ধন: ${s.birthRegNo}'),
                 if (s.dateOfBirth.isNotEmpty || s.gender.isNotEmpty)
                   Text(
-                      'লিঙ্গ: ${s.gender}${s.dateOfBirth.isNotEmpty ? ' | জন্ম: ${s.dateOfBirth}' : ''}'),
+                      'লিঙ্গ: ${s.gender}${s.dateOfBirth.isNotEmpty ? ' | জন্ম তারিখ: ${s.dateOfBirth}' : ''}'),
+                if (s.fatherName.isNotEmpty) Text('পিতা: ${s.fatherName}'),
+                if (s.fatherNid.isNotEmpty) Text('পিতার এনআইডি: ${s.fatherNid}'),
+                if (s.motherName.isNotEmpty) Text('মাতা: ${s.motherName}'),
+                if (s.motherNid.isNotEmpty) Text('মাতার এনআইডি: ${s.motherNid}'),
+                if (s.motherBkashNagad.isNotEmpty)
+                  Text('মাতার বিকাশ/নগদ: ${s.motherBkashNagad}'),
                 if (s.phone.isNotEmpty) Text('মোবাইল: ${s.phone}'),
                 if (!isJunior) Text('বিষয়: ${s.religionSubject}'),
                 if (s.previousSchool.isNotEmpty)
