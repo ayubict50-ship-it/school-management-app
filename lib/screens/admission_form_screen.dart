@@ -50,6 +50,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
 
   final _rollCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
+  final _nameEnglishCtrl = TextEditingController();
   final _birthRegCtrl = TextEditingController();
   final _dobCtrl = TextEditingController();
   final _fatherCtrl = TextEditingController();
@@ -79,6 +80,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
   void dispose() {
     _rollCtrl.dispose();
     _nameCtrl.dispose();
+    _nameEnglishCtrl.dispose();
     _birthRegCtrl.dispose();
     _dobCtrl.dispose();
     _fatherCtrl.dispose();
@@ -123,6 +125,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       final dataMap = {
         'roll': _rollCtrl.text.trim(),
         'name': _nameCtrl.text.trim(),
+        'nameEnglish': _nameEnglishCtrl.text.trim().toUpperCase(),
         'birthRegNo': _birthRegCtrl.text.trim(),
         'dateOfBirth': _dobCtrl.text.trim(),
         'fatherName': _fatherCtrl.text.trim(),
@@ -181,6 +184,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
   void _clearForm() {
     _rollCtrl.clear();
     _nameCtrl.clear();
+    _nameEnglishCtrl.clear();
     _birthRegCtrl.clear();
     _dobCtrl.clear();
     _fatherCtrl.clear();
@@ -318,7 +322,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         borderRadius: 6,
       );
       final subHeader = await _paintFieldBox(
-        'কালিগঞ্জ, গাজীপুর  |  স্থাপিত: ১৯৭৯',
+        'কালিগঞ্জ, গাজীপুর  |  স্থাপিত: ১৯৮৯',
         width: w,
         fontSize: 10.0,
         isBold: true,
@@ -343,6 +347,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
 
       final rowsData = [
         ['শিক্ষার্থীর পূর্ণ নাম', _nameCtrl.text.trim()],
+        ['শিক্ষার্থীর নাম (ইংরেজিতে)', _nameEnglishCtrl.text.trim().toUpperCase()],
         ['জন্ম নিবন্ধন নম্বর', _birthRegCtrl.text.trim()],
         ['জন্ম তারিখ', _dobCtrl.text.trim()],
         ['লিঙ্গ', _selectedGender],
@@ -371,20 +376,20 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
               await _paintFieldBox(
                 rowsData[i][0],
                 width: 195,
-                fontSize: 9.8,
+                fontSize: 9.6,
                 isBold: true,
                 textColor: const ui.Color(0xFF0F4C5C),
                 bgColor: const ui.Color(0xFFF0FDFA),
-                vPad: 5,
+                vPad: 4.5,
               ),
               await _paintFieldBox(
                 rowsData[i][1],
                 width: w - 195,
-                fontSize: 9.8,
-                isBold: i == 0 || i == 1 || i == 7 || i == 9,
+                fontSize: 9.6,
+                isBold: i == 0 || i == 1 || i == 2 || i == 8 || i == 10,
                 textColor: const ui.Color(0xFF0F172A),
                 bgColor: bg,
-                vPad: 5,
+                vPad: 4.5,
               ),
             ],
           ),
@@ -428,7 +433,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                 subHeader,
                 pw.SizedBox(height: 5),
                 title,
-                pw.SizedBox(height: 8),
+                pw.SizedBox(height: 7),
                 pw.Table(
                   border:
                       pw.TableBorder.all(color: PdfColors.teal700, width: 0.7),
@@ -496,7 +501,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       );
 
       final locationAndEstBox = await _paintFieldBox(
-        'কালিগঞ্জ, গাজীপুর  |  স্থাপিত: ১৯৭৯',
+        'কালিগঞ্জ, গাজীপুর  |  স্থাপিত: ১৯৮৯',
         width: w,
         fontSize: 10.0,
         isBold: true,
@@ -537,6 +542,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
 
       final blankRows = [
         'শিক্ষার্থীর পূর্ণ নাম',
+        'শিক্ষার্থীর নাম (ইংরেজিতে)',
         'জন্ম নিবন্ধন নম্বর',
         'জন্ম তারিখ',
         'লিঙ্গ (ছেলে / মেয়ে)',
@@ -563,19 +569,19 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
               await _paintFieldBox(
                 blankRows[i],
                 width: 195,
-                fontSize: 9.6,
+                fontSize: 9.4,
                 isBold: true,
                 textColor: const ui.Color(0xFF0F4C5C),
                 bgColor: const ui.Color(0xFFF0FDFA),
-                vPad: 4.5,
+                vPad: 4.2,
               ),
               await _paintFieldBox(
                 '',
                 width: w - 195,
-                fontSize: 9.6,
+                fontSize: 9.4,
                 textColor: const ui.Color(0xFF0F172A),
                 bgColor: bg,
-                vPad: 4.5,
+                vPad: 4.2,
               ),
             ],
           ),
@@ -762,6 +768,16 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
               validator: (v) => (v == null || v.trim().isEmpty)
                   ? 'শিক্ষার্থীর নাম লিখুন'
                   : null,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _nameEnglishCtrl,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(
+                labelText: 'শিক্ষার্থীর নাম (ইংরেজিতে)',
+                hintText: 'e.g. MD. AYUB HOSSAIN',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 10),
             TextFormField(
