@@ -66,6 +66,7 @@ class StudentRecord {
   final String id;
   String roll;
   String name;
+  String nameEnglish;
   String birthRegNo;
   String dateOfBirth;
   String gender;
@@ -91,6 +92,7 @@ class StudentRecord {
     required this.id,
     required this.roll,
     required this.name,
+    required this.nameEnglish,
     required this.birthRegNo,
     required this.dateOfBirth,
     required this.gender,
@@ -158,6 +160,7 @@ class StudentRecord {
       id: doc.id,
       roll: (data['roll'] ?? '').toString(),
       name: (data['name'] ?? '').toString(),
+      nameEnglish: (data['nameEnglish'] ?? '').toString(),
       birthRegNo: (data['birthRegNo'] ?? '').toString(),
       dateOfBirth: (data['dateOfBirth'] ?? '').toString(),
       gender: (data['gender'] ?? 'ছেলে').toString(),
@@ -329,6 +332,21 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
       _schoolName = schoolName;
       _examName = examName;
     });
+  }
+
+  void _openAdmissionScreen() {
+    if (_schoolDocId == null || _schoolDocId!.isEmpty) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdmissionFormScreen(
+          schoolDocId: _schoolDocId!,
+          schoolName: _schoolName,
+          examName: _examName,
+          initialClass: _selectedClass,
+        ),
+      ),
+    );
   }
 
   /// সুপার ডিজাইন বক্স পেইন্টিং হেল্পার: গ্রেডিয়েন্ট/সলিড কালার, বর্ডার ও হাই-রেজোলিউশন PDF বক্স আঁকে
@@ -1221,178 +1239,6 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     );
   }
 
-  void _openStudentDataDialog({StudentRecord? existingStudent}) {
-    final col = _studentsCollection;
-    if (col == null) return;
-
-    final isJunior = isJuniorPrimaryClass(_selectedClass);
-    final rollCtrl = TextEditingController(text: existingStudent?.roll ?? '');
-    final nameCtrl = TextEditingController(text: existingStudent?.name ?? '');
-    final birthRegCtrl =
-        TextEditingController(text: existingStudent?.birthRegNo ?? '');
-    final dobCtrl =
-        TextEditingController(text: existingStudent?.dateOfBirth ?? '');
-    final fatherCtrl =
-        TextEditingController(text: existingStudent?.fatherName ?? '');
-    final fatherNidCtrl =
-        TextEditingController(text: existingStudent?.fatherNid ?? '');
-    final motherCtrl =
-        TextEditingController(text: existingStudent?.motherName ?? '');
-    final motherNidCtrl =
-        TextEditingController(text: existingStudent?.motherNid ?? '');
-    final motherBkashNagadCtrl =
-        TextEditingController(text: existingStudent?.motherBkashNagad ?? '');
-    final phoneCtrl = TextEditingController(text: existingStudent?.phone ?? '');
-    final prevSchoolCtrl =
-        TextEditingController(text: existingStudent?.previousSchool ?? '');
-    final addressCtrl =
-        TextEditingController(text: existingStudent?.address ?? '');
-    String selectedGender = existingStudent?.gender ?? 'ছেলে';
-    String selectedReligion =
-        existingStudent?.religionSubject ?? kReligionSubjects.first;
-
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existingStudent == null
-              ? '$_selectedClass - শিক্ষার্থীর তথ্য যোগ'
-              : 'শিক্ষার্থীর তথ্য সংশোধন'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _textField(rollCtrl, 'রোল নম্বর', isNumber: true),
-                _textField(nameCtrl, 'শিক্ষার্থীর পূর্ণ নাম'),
-                _textField(birthRegCtrl, 'শিক্ষার্থীর জন্ম নিবন্ধন নম্বর',
-                    isNumber: true),
-                _textField(dobCtrl, 'জন্ম তারিখ (dd/mm/yyyy)'),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: selectedGender,
-                  decoration: const InputDecoration(labelText: 'লিঙ্গ'),
-                  items: const [
-                    DropdownMenuItem(value: 'ছেলে', child: Text('ছেলে')),
-                    DropdownMenuItem(value: 'মেয়ে', child: Text('মেয়ে')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) {
-                      setDialogState(() => selectedGender = val);
-                    }
-                  },
-                ),
-                _textField(fatherCtrl, 'পিতার নাম'),
-                _textField(fatherNidCtrl, 'পিতার এনআইডি নম্বর', isNumber: true),
-                _textField(motherCtrl, 'মাতার নাম'),
-                _textField(motherNidCtrl, 'মাতার এনআইডি নম্বর', isNumber: true),
-                _textField(motherBkashNagadCtrl, 'মাতার বিকাশ / নগদ নম্বর',
-                    isNumber: true),
-                _textField(phoneCtrl, 'অভিভাবকের মোবাইল নম্বর', isNumber: true),
-                if (!isJunior) ...[
-                  const SizedBox(height: 12),
-                  const Text(
-                    'ধর্মীয় বিষয় নির্বাচন (একটি সিলেক্ট করলে বাকিগুলো অমিট হবে):',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  ...kReligionSubjects.map(
-                    (subj) => CheckboxListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(subj, style: const TextStyle(fontSize: 13)),
-                      value: selectedReligion == subj,
-                      onChanged: (checked) {
-                        if (checked == true) {
-                          setDialogState(() => selectedReligion = subj);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-                _textField(prevSchoolCtrl, 'পূর্ববর্তী বিদ্যালয় (যদি থাকে)'),
-                _textField(addressCtrl, 'বর্তমান ঠিকানা'),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('বাতিল'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty) return;
-                final b = existingStudent?.bangla ?? 0;
-                final e = existingStudent?.english ?? 0;
-                final m = existingStudent?.math ?? 0;
-                final sc = existingStudent?.science ?? 0;
-                final bg = existingStudent?.bgs ?? 0;
-                final rm = existingStudent?.religionMarks ?? 0;
-                final a = existingStudent?.arts ?? 0;
-                final comb = existingStudent?.combinedPrimaryMarks ?? 0;
-
-                final total = isJunior
-                    ? (b + e + m + comb)
-                    : (b + e + m + sc + bg + rm + a);
-
-                int fails = 0;
-                if (isJunior) {
-                  if (b < 35) fails++;
-                  if (e < 35) fails++;
-                  if (m < 35) fails++;
-                  if (comb < 35) fails++;
-                } else {
-                  if (b < 35) fails++;
-                  if (e < 35) fails++;
-                  if (m < 35) fails++;
-                  if (sc < 35) fails++;
-                  if (bg < 35) fails++;
-                  if (rm < 35) fails++;
-                  if (a < 35) fails++;
-                }
-
-                final dataMap = {
-                  'roll': rollCtrl.text.trim(),
-                  'name': nameCtrl.text.trim(),
-                  'birthRegNo': birthRegCtrl.text.trim(),
-                  'dateOfBirth': dobCtrl.text.trim(),
-                  'gender': selectedGender,
-                  'fatherName': fatherCtrl.text.trim(),
-                  'fatherNid': fatherNidCtrl.text.trim(),
-                  'motherName': motherCtrl.text.trim(),
-                  'motherNid': motherNidCtrl.text.trim(),
-                  'motherBkashNagad': motherBkashNagadCtrl.text.trim(),
-                  'phone': phoneCtrl.text.trim(),
-                  'religionSubject': selectedReligion,
-                  'previousSchool': prevSchoolCtrl.text.trim(),
-                  'address': addressCtrl.text.trim(),
-                  'bangla': b,
-                  'english': e,
-                  'math': m,
-                  'science': sc,
-                  'bgs': bg,
-                  'religionMarks': rm,
-                  'arts': a,
-                  'combinedPrimaryMarks': comb,
-                  'totalMarks': total,
-                  'failCount': fails,
-                  'updatedAt': FieldValue.serverTimestamp(),
-                };
-                if (existingStudent == null) {
-                  await col.add(dataMap);
-                } else {
-                  await col.doc(existingStudent.id).update(dataMap);
-                }
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text('ফায়ারবেসে সেভ'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _openMarksDialog(StudentRecord student) {
     final col = _studentsCollection;
     if (col == null) return;
@@ -1584,6 +1430,8 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (s.nameEnglish.isNotEmpty)
+                  Text('ইংরেজি নাম: ${s.nameEnglish}'),
                 if (s.birthRegNo.isNotEmpty)
                   Text('জন্ম নিবন্ধন: ${s.birthRegNo}'),
                 if (s.dateOfBirth.isNotEmpty || s.gender.isNotEmpty)
@@ -1607,7 +1455,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.edit, color: Colors.blue),
-                  onPressed: () => _openStudentDataDialog(existingStudent: s),
+                  onPressed: _openAdmissionScreen,
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete, color: Colors.red),
@@ -1978,20 +1826,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                     borderRadius: BorderRadius.circular(24),
                   ),
                 ),
-                onPressed: () {
-                  if (_schoolDocId == null || _schoolDocId!.isEmpty) return;
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AdmissionFormScreen(
-                        schoolDocId: _schoolDocId!,
-                        schoolName: _schoolName,
-                        examName: _examName,
-                        initialClass: _selectedClass,
-                      ),
-                    ),
-                  );
-                },
+                onPressed: _openAdmissionScreen,
                 icon: const Icon(Icons.person_add_alt_1),
                 label: const Text(
                   'নতুন শিক্ষার্থী ভর্তি ফর্ম',
@@ -2004,7 +1839,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
       ),
       floatingActionButton: _selectedIndex == 0
           ? FloatingActionButton.extended(
-              onPressed: () => _openStudentDataDialog(),
+              onPressed: _openAdmissionScreen,
               backgroundColor: Colors.teal,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.person_add),
