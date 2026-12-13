@@ -1011,3 +1011,34 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                     ? null
                     : () => _saveAdmission(openPdfAfterSave: true),
                 icon: const Icon(Icons.download),
+                label: const Text(
+                  'সেভ ও ভর্তি ফর্ম PDF ডাউনলোড',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 46,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.teal.shade800,
+                  side: BorderSide(color: Colors.teal.shade700, width: 1.4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                onPressed: _isGeneratingSlip ? null : _downloadBlankFieldFormPdf,
+                icon: const Icon(Icons.description),
+                label: const Text(
+                  'ফিল্ডে বিতরণের খালি ফর্ম (PDF)',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
