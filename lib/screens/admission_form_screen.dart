@@ -16,6 +16,7 @@ const List<String> kAdmissionReligionSubjects = [
 ];
 
 const List<String> kAdmissionClasses = [
+  'প্রাক-প্রাথমিক',
   'প্রথম শ্রেণি',
   'দ্বিতীয় শ্রেণি',
   'তৃতীয় শ্রেণি',
@@ -66,7 +67,9 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
   bool _isGeneratingSlip = false;
 
   bool get _isJunior =>
-      _selectedClass == 'প্রথম শ্রেণি' || _selectedClass == 'দ্বিতীয় শ্রেণি';
+      _selectedClass == 'প্রাক-প্রাথমিক' ||
+      _selectedClass == 'প্রথম শ্রেণি' ||
+      _selectedClass == 'দ্বিতীয় শ্রেণি';
 
   @override
   void initState() {
@@ -96,7 +99,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final initial = DateTime(now.year - 7, now.month, now.day);
+    final initial = DateTime(now.year - 6, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
