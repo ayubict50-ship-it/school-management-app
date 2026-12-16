@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'screens/admission_form_screen.dart';
+import 'screens/casual_leave_screen.dart';
 import 'screens/login_screen.dart';
 
 void main() async {
@@ -349,6 +350,15 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     );
   }
 
+  void _openCasualLeaveScreen() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const CasualLeaveScreen(),
+      ),
+    );
+  }
+
   /// সুপার ডিজাইন বক্স পেইন্টিং হেল্পার: গ্রেডিয়েন্ট/সলিড কালার, বর্ডার ও হাই-রেজোলিউশন PDF বক্স আঁকে
   Future<pw.Widget> _paintBoxText(
     String text, {
@@ -680,7 +690,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Container(
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
-                borderRadius: pw.BorderRadius.circular(8),
+                borderRadius: pw.Border.circular(8),
               ),
               padding: const pw.EdgeInsets.all(10),
               child: pw.Column(
@@ -1045,7 +1055,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Container(
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
-                borderRadius: pw.BorderRadius.circular(8),
+                borderRadius: pw.Border.circular(8),
               ),
               padding: const pw.EdgeInsets.all(10),
               child: pw.Column(
@@ -1809,6 +1819,28 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                       : 'শিক্ষার্থী তালিকা ডাউনলোড (PDF)',
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.teal.shade800,
+                  side: BorderSide(color: Colors.teal.shade700, width: 1.4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                onPressed: _openCasualLeaveScreen,
+                icon: const Icon(Icons.event_note),
+                label: const Text(
+                  'নৈমিত্তিক ছুটি ও সিল',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
