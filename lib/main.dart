@@ -690,7 +690,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Container(
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
-                borderRadius: pw.Border.circular(8),
+              borderRadius: pw.BorderRadius.circular(8),
               ),
               padding: const pw.EdgeInsets.all(10),
               child: pw.Column(
@@ -1055,7 +1055,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Container(
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
-                borderRadius: pw.Border.circular(8),
+              borderRadius: pw.BorderRadius.circular(8),
               ),
               padding: const pw.EdgeInsets.all(10),
               child: pw.Column(
