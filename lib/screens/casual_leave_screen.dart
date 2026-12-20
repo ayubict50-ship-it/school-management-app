@@ -144,7 +144,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     return diff > 0 ? diff : 1;
   }
 
-  CollectionReference> get _recordsCol {
+ CollectionReference get _recordsCol {
     final schoolId = (widget.schoolDocId ?? '').trim();
     if (schoolId.isNotEmpty) {
       return FirebaseFirestore.instance
@@ -154,7 +154,6 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     }
     return FirebaseFirestore.instance.collection('casual_leave_records');
   }
-
   @override
   void initState() {
     super.initState();
@@ -965,7 +964,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                 label: const Text('আবেদনপত্র ডাউনলোড (PDF)'),
               ),
               const SizedBox(height: 22),
-           StreamBuilder<QuerySnapshot>>(
+          StreamBuilder(
                 stream: _recordsCol
                     .orderBy('createdAt', descending: true)
                     .snapshots(),
