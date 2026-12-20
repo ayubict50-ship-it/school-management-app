@@ -965,7 +965,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                 label: const Text('আবেদনপত্র ডাউনলোড (PDF)'),
               ),
               const SizedBox(height: 22),
-              StreamBuilder<QuerySnapshot>>(
+           StreamBuilder<QuerySnapshot>>(
                 stream: _recordsCol
                     .orderBy('createdAt', descending: true)
                     .snapshots(),
