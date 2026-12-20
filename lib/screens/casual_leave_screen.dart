@@ -94,7 +94,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     text: 'ব্যক্তিগত ও জরুরি প্রয়োজনে',
   );
   final TextEditingController _approverTitleController = TextEditingController(
-    text: 'প্রধান শিক্ষক / দায়িত্বপ্রাপ্ত কর্মকর্তা',
+    text: 'প্রধান শিক্ষক',
   );
 
   DateTime _startDate = DateTime.now();
@@ -144,7 +144,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     return diff > 0 ? diff : 1;
   }
 
- CollectionReference get _recordsCol {
+  CollectionReference get _recordsCol {
     final schoolId = (widget.schoolDocId ?? '').trim();
     if (schoolId.isNotEmpty) {
       return FirebaseFirestore.instance
@@ -154,6 +154,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     }
     return FirebaseFirestore.instance.collection('casual_leave_records');
   }
+
   @override
   void initState() {
     super.initState();
@@ -210,6 +211,9 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     setState(() => _isSaving = true);
     try {
       final teacher = _teacherNameController.text.trim();
+      final approver = _approverTitleController.text.trim().isEmpty
+          ? 'প্রধান শিক্ষক'
+          : _approverTitleController.text.trim();
       await _recordsCol.add({
         'userUid': user.uid,
         'schoolDocId': (widget.schoolDocId ?? '').trim(),
@@ -222,7 +226,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
         'endDateStr': _formatDate(_endDate),
         'totalDays': _totalDays,
         'reason': _reasonController.text.trim(),
-        'approverTitle': _approverTitleController.text.trim(),
+        'approverTitle': approver,
         'sealColorKey': _sealColorKey,
         'createdAtStr': _formatDate(DateTime.now()),
         'createdAt': FieldValue.serverTimestamp(),
@@ -250,7 +254,9 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
       _teacherNameController.text = record.teacherName;
       _designationController.text = record.designation;
       _reasonController.text = record.reason;
-      _approverTitleController.text = record.approverTitle;
+      _approverTitleController.text = record.approverTitle.trim().isEmpty
+          ? 'প্রধান শিক্ষক'
+          : record.approverTitle;
       _sealColorKey = record.sealColorKey;
       final s = _parseIsoDate(record.startDateIso);
       final e = _parseIsoDate(record.endDateIso);
@@ -376,7 +382,9 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     );
   }
 
-  Future<Uint8List> _buildLeavePdfBytes(List<CasualLeaveRecord> allRecords) async {
+  Future<Uint8List> _buildLeavePdfBytes(
+    List<CasualLeaveRecord> allRecords,
+  ) async {
     final doc = pw.Document();
     final schoolName = _schoolNameController.text.trim();
     final teacherName = _teacherNameController.text.trim().isEmpty
@@ -658,6 +666,248 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     }
   }
 
+  Widget _buildCumulativeRecordSection(List<CasualLeaveRecord> allRecords) {
+    final typedName = _teacherNameController.text.trim();
+    final targetName = typedName.isNotEmpty
+        ? typedName
+        : (allRecords.isNotEmpty ? allRecords.first.teacherName.trim() : '');
+
+    if (targetName.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final teacherHistory = allRecords
+        .where((r) => r.teacherName.trim() == targetName)
+        .toList()
+        .reversed
+        .toList();
+
+    final int previousDays =
+        teacherHistory.fold<int>(0, (sum, r) => sum + r.totalDays);
+    final int currentDays = _totalDays;
+    final int cumulativeDays = previousDays + currentDays;
+    const int annualQuota = 20;
+    final int remainingDays = annualQuota - cumulativeDays;
+
+    final schoolName = _schoolNameController.text.trim();
+    final designation = _designationController.text.trim();
+    final startStr = _formatDate(_startDate);
+    final endStr = _formatDate(_endDate);
+    final reason = _reasonController.text.trim();
+
+    int runningTotal = 0;
+    final rows = <DataRow>[];
+
+    for (int i = 0; i < teacherHistory.length; i++) {
+      final rec = teacherHistory[i];
+      final prev = runningTotal;
+      runningTotal += rec.totalDays;
+      rows.add(
+        DataRow(
+          color: WidgetStateProperty.all(
+            i % 2 == 1 ? const Color(0xFFF0FDFA) : Colors.white,
+          ),
+          cells: [
+            DataCell(Text(_toBn('${i + 1}'))),
+            DataCell(
+              Text('${_toBn(rec.startDateStr)} - ${_toBn(rec.endDateStr)}'),
+            ),
+            DataCell(Text(rec.reason)),
+            DataCell(Text(_toBn('$prev দিন'))),
+            DataCell(Text(_toBn('${rec.totalDays} দিন'))),
+            DataCell(
+              Text(
+                _toBn('$runningTotal দিন'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final currentRowTotal = runningTotal + currentDays;
+    rows.add(
+      DataRow(
+        color: WidgetStateProperty.all(const Color(0xFFFEF3C7)),
+        cells: [
+          DataCell(
+            Text(
+              _toBn('${teacherHistory.length + 1}'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          DataCell(
+            Text(
+              '$startStr - $endStr (চলতি)',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          DataCell(
+            Text(
+              reason,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          DataCell(
+            Text(
+              _toBn('$runningTotal দিন'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          DataCell(
+            Text(
+              _toBn('$currentDays দিন'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          DataCell(
+            Text(
+              _toBn('$currentRowTotal দিন'),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF064E3B),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 18),
+        const Text(
+          'ব্যক্তিগত ছুটির খতিয়ান (কিউমুলেটিভ)',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF0F766E), width: 1.2),
+            borderRadius: BorderRadius.circular(10),
+            color: Colors.white,
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth >= 520;
+                  final leftCard = Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      border: Border.all(color: const Color(0xFF0F766E)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'শিক্ষকের ব্যক্তিগত রেকর্ড',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: Color(0xFF042F2E),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text('নাম: $targetName'),
+                        Text('পদবি: $designation'),
+                        Text('প্রতিষ্ঠান: $schoolName'),
+                      ],
+                    ),
+                  );
+                  final rightCard = Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      border: Border.all(color: const Color(0xFF0F766E)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'নৈমিত্তিক ছুটির সারাংশ (বার্ষিক কোটা: ${_toBn('$annualQuota')} দিন)',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: Color(0xFF064E3B),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '• পূর্ববর্তী ভোগকৃত ছুটি: ${_toBn('$previousDays')} দিন',
+                        ),
+                        Text(
+                          '• বর্তমান আবেদনকৃত ছুটি: ${_toBn('$currentDays')} দিন',
+                        ),
+                        Text(
+                          '• মোট ভোগকৃত ছুটি (কিউমুলেটিভ): ${_toBn('$cumulativeDays')} দিন',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '• অবশিষ্ট ছুটি: ${_toBn('$remainingDays')} দিন',
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (isWide) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: leftCard),
+                        const SizedBox(width: 10),
+                        Expanded(child: rightCard),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      leftCard,
+                      const SizedBox(height: 8),
+                      rightCard,
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  headingRowColor: WidgetStateProperty.all(
+                    const Color(0xFF0F4C5C),
+                  ),
+                  headingTextStyle: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                  ),
+                  border: TableBorder.all(color: const Color(0xFF0F766E)),
+                  columns: const [
+                    DataColumn(label: Text('ক্রমিক')),
+                    DataColumn(label: Text('তারিখ / মেয়াদ')),
+                    DataColumn(label: Text('কারণ')),
+                    DataColumn(label: Text('পূর্বের ছুটি')),
+                    DataColumn(label: Text('বর্তমান ছুটি')),
+                    DataColumn(label: Text('মোট ছুটি')),
+                  ],
+                  rows: rows,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   void dispose() {
     _schoolNameController.dispose();
@@ -675,7 +925,9 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     final teacherName = _teacherNameController.text.trim();
     final designation = _designationController.text.trim();
     final reason = _reasonController.text.trim();
-    final approverTitle = _approverTitleController.text.trim();
+    final approverTitle = _approverTitleController.text.trim().isEmpty
+        ? 'প্রধান শিক্ষক'
+        : _approverTitleController.text.trim();
     final startStr = _formatDate(_startDate);
     final endStr = _formatDate(_endDate);
     final daysBn = _toBn('$_totalDays');
@@ -843,7 +1095,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                       const SizedBox(height: 8),
                       const Text('বরাবর,'),
                       Text(
-                        approverTitle.isEmpty ? 'প্রধান শিক্ষক' : approverTitle,
+                        approverTitle,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       Text(schoolName),
@@ -903,9 +1155,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  approverTitle.isEmpty
-                                      ? 'অনুমোদনকারী'
-                                      : approverTitle,
+                                  approverTitle,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 11,
@@ -964,7 +1214,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                 label: const Text('আবেদনপত্র ডাউনলোড (PDF)'),
               ),
               const SizedBox(height: 22),
-          StreamBuilder(
+              StreamBuilder(
                 stream: _recordsCol
                     .orderBy('createdAt', descending: true)
                     .snapshots(),
@@ -974,7 +1224,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                   }
                   final docs = snapshot.data?.docs ?? [];
                   final records = docs
-                      .map(CasualLeaveRecord.fromDoc)
+                      .map((d) => CasualLeaveRecord.fromDoc(d as DocumentSnapshot))
                       .where((r) =>
                           currentUid == null ||
                           r.userUid.isEmpty ||
@@ -1026,6 +1276,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                             ),
                           ),
                         ),
+                      _buildCumulativeRecordSection(records),
                     ],
                   );
                 },
