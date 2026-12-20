@@ -55,13 +55,16 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
   final _birthRegCtrl = TextEditingController();
   final _dobCtrl = TextEditingController();
   final _fatherCtrl = TextEditingController();
+  final _fatherEnglishCtrl = TextEditingController();
   final _fatherNidCtrl = TextEditingController();
   final _motherCtrl = TextEditingController();
+  final _motherEnglishCtrl = TextEditingController();
   final _motherNidCtrl = TextEditingController();
   final _motherBkashNagadCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
   final _prevSchoolCtrl = TextEditingController();
+  final _verifierTeacherCtrl = TextEditingController();
 
   bool _isSaving = false;
   bool _isGeneratingSlip = false;
@@ -87,13 +90,16 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     _birthRegCtrl.dispose();
     _dobCtrl.dispose();
     _fatherCtrl.dispose();
+    _fatherEnglishCtrl.dispose();
     _fatherNidCtrl.dispose();
     _motherCtrl.dispose();
+    _motherEnglishCtrl.dispose();
     _motherNidCtrl.dispose();
     _motherBkashNagadCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
     _prevSchoolCtrl.dispose();
+    _verifierTeacherCtrl.dispose();
     super.dispose();
   }
 
@@ -132,8 +138,10 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         'birthRegNo': _birthRegCtrl.text.trim(),
         'dateOfBirth': _dobCtrl.text.trim(),
         'fatherName': _fatherCtrl.text.trim(),
+        'fatherNameEnglish': _fatherEnglishCtrl.text.trim().toUpperCase(),
         'fatherNid': _fatherNidCtrl.text.trim(),
         'motherName': _motherCtrl.text.trim(),
+        'motherNameEnglish': _motherEnglishCtrl.text.trim().toUpperCase(),
         'motherNid': _motherNidCtrl.text.trim(),
         'motherBkashNagad': _motherBkashNagadCtrl.text.trim(),
         'gender': _selectedGender,
@@ -141,6 +149,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         'religionSubject': _selectedReligion,
         'previousSchool': _prevSchoolCtrl.text.trim(),
         'address': _addressCtrl.text.trim(),
+        'verifierTeacher': _verifierTeacherCtrl.text.trim(),
         'bangla': 0,
         'english': 0,
         'math': 0,
@@ -191,13 +200,16 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     _birthRegCtrl.clear();
     _dobCtrl.clear();
     _fatherCtrl.clear();
+    _fatherEnglishCtrl.clear();
     _fatherNidCtrl.clear();
     _motherCtrl.clear();
+    _motherEnglishCtrl.clear();
     _motherNidCtrl.clear();
     _motherBkashNagadCtrl.clear();
     _phoneCtrl.clear();
     _addressCtrl.clear();
     _prevSchoolCtrl.clear();
+    _verifierTeacherCtrl.clear();
     setState(() {
       _selectedGender = 'ছেলে';
       _selectedReligion = kAdmissionReligionSubjects.first;
@@ -207,7 +219,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
   Future<pw.Widget> _paintFieldBox(
     String text, {
     required double width,
-    double fontSize = 10.5,
+    double fontSize = 10.0,
     bool isBold = false,
     ui.TextAlign align = ui.TextAlign.left,
     ui.Color textColor = const ui.Color(0xFF0F172A),
@@ -215,9 +227,10 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     ui.Color? borderColor,
     double borderRadius = 4,
     double hPad = 8,
-    double vPad = 6,
+    double vPad = 5,
+    double? fixedHeight,
   }) async {
-    final safeText = text.trim().isEmpty ? '—' : text;
+    final safeText = text.trim().isEmpty ? ' ' : text;
     const double scale = 3.5;
     final double innerWidth = (width - (hPad * 2)).clamp(10.0, 2400.0);
 
@@ -239,9 +252,10 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         .build()
       ..layout(ui.ParagraphConstraints(width: innerWidth));
 
-    final double height =
+    final double minH =
         (paragraph.height < fontSize + 4 ? fontSize + 4 : paragraph.height) +
             (vPad * 2);
+    final double height = fixedHeight ?? minH;
 
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
@@ -277,7 +291,10 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       }
     }
 
-    canvas.drawParagraph(paragraph, ui.Offset(hPad, vPad));
+    final dy = fixedHeight != null
+        ? ((fixedHeight - paragraph.height) / 2).clamp(0.0, fixedHeight)
+        : vPad;
+    canvas.drawParagraph(paragraph, ui.Offset(hPad, dy));
 
     final picture = recorder.endRecording();
     final img = await picture.toImage(
@@ -298,6 +315,65 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     );
   }
 
+  Future<pw.Widget> _buildSignatureRow({
+    required double totalWidth,
+    required String verifierName,
+  }) async {
+    const double gap = 8.0;
+    final double boxW = (totalWidth - (gap * 2)) / 3;
+
+    final sigGuardian = await _paintFieldBox(
+      'অভিভাবকের স্বাক্ষর ও তারিখ',
+      width: boxW,
+      fontSize: 8.8,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF0F4C5C),
+      bgColor: const ui.Color(0xFFF0FDFA),
+      borderColor: const ui.Color(0xFF0F766E),
+      borderRadius: 5,
+      vPad: 7,
+      fixedHeight: 40,
+    );
+
+    final verifierDisplay = verifierName.trim().isEmpty
+        ? 'যাচাইকারী শিক্ষকের নাম ও স্বাক্ষর'
+        : 'যাচাইকারী শিক্ষক\n${verifierName.trim()}';
+    final sigVerifier = await _paintFieldBox(
+      verifierDisplay,
+      width: boxW,
+      fontSize: 8.6,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF064E3B),
+      bgColor: const ui.Color(0xFFECFDF5),
+      borderColor: const ui.Color(0xFF0F766E),
+      borderRadius: 5,
+      vPad: 5,
+      fixedHeight: 40,
+    );
+
+    final sigHead = await _paintFieldBox(
+      'প্রধান শিক্ষকের স্বাক্ষর ও সিল',
+      width: boxW,
+      fontSize: 8.8,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF042F2E),
+      bgColor: const ui.Color(0xFFF0FDFA),
+      borderColor: const ui.Color(0xFF0F766E),
+      borderRadius: 5,
+      vPad: 7,
+      fixedHeight: 40,
+    );
+
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: pw.CrossAxisAlignment.end,
+      children: [sigGuardian, sigVerifier, sigHead],
+    );
+  }
+
   Future<void> _downloadAdmissionSlipPdf() async {
     if (_nameCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -311,7 +387,21 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     setState(() => _isGeneratingSlip = true);
     try {
       final doc = pw.Document();
-      const double w = 520;
+      const double w = 524;
+      const double labelW = 195;
+      const double valueW = w - labelW;
+
+      final topStrip = await _paintFieldBox(
+        'প্রাথমিক বিদ্যালয় শিক্ষার্থী ভর্তি কার্যক্রম — অফিশিয়াল আবেদন ফর্ম',
+        width: w,
+        fontSize: 8.2,
+        isBold: true,
+        align: ui.TextAlign.center,
+        textColor: const ui.Color(0xFFFEF3C7),
+        bgColor: const ui.Color(0xFF064E3B),
+        borderRadius: 4,
+        vPad: 3.0,
+      );
 
       final banner = await _paintFieldBox(
         widget.schoolName,
@@ -323,29 +413,33 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         bgColor: const ui.Color(0xFFCCFBF1),
         borderColor: const ui.Color(0xFF0F766E),
         borderRadius: 6,
+        vPad: 5.5,
       );
+
       final subHeader = await _paintFieldBox(
         'কালিগঞ্জ, গাজীপুর  |  স্থাপিত: ১৯৮৯',
         width: w,
-        fontSize: 10.0,
+        fontSize: 9.8,
         isBold: true,
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFF0F4C5C),
         bgColor: const ui.Color(0xFFF0FDFA),
-        borderColor: const ui.Color(0xFF5EEAD4),
+        borderColor: const ui.Color(0xFF2DD4BF),
         borderRadius: 5,
-        vPad: 3.5,
+        vPad: 3.0,
       );
+
       final title = await _paintFieldBox(
         'শিক্ষার্থী ভর্তি ফর্ম ও তথ্য বিবরণী — $_selectedClass',
         width: w,
-        fontSize: 11.5,
+        fontSize: 11.2,
         isBold: true,
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFF78350F),
         bgColor: const ui.Color(0xFFFEF3C7),
         borderColor: const ui.Color(0xFFF59E0B),
         borderRadius: 5,
+        vPad: 4.0,
       );
 
       final rowsData = [
@@ -357,8 +451,10 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         ['যে শ্রেণিতে ভর্তি হতে ইচ্ছুক', _selectedClass],
         if (_rollCtrl.text.trim().isNotEmpty) ['রোল নম্বর', _rollCtrl.text.trim()],
         ['পিতার নাম', _fatherCtrl.text.trim()],
+        ['পিতার নাম (ইংরেজিতে)', _fatherEnglishCtrl.text.trim().toUpperCase()],
         ['পিতার এনআইডি নম্বর', _fatherNidCtrl.text.trim()],
         ['মাতার নাম', _motherCtrl.text.trim()],
+        ['মাতার নাম (ইংরেজিতে)', _motherEnglishCtrl.text.trim().toUpperCase()],
         ['মাতার এনআইডি নম্বর', _motherNidCtrl.text.trim()],
         ['মাতার বিকাশ / নগদ নম্বর', _motherBkashNagadCtrl.text.trim()],
         ['অভিভাবকের মোবাইল নম্বর', _phoneCtrl.text.trim()],
@@ -370,58 +466,53 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
 
       final tableRows = <pw.TableRow>[];
       for (int i = 0; i < rowsData.length; i++) {
-        final bg = i % 2 == 0
-            ? const ui.Color(0xFFFFFFFF)
-            : const ui.Color(0xFFF8FAFC);
+        final isHighlighted = rowsData[i][0] == 'যে শ্রেণিতে ভর্তি হতে ইচ্ছুক';
+        final labelBg = isHighlighted
+            ? const ui.Color(0xFFFEF3C7)
+            : const ui.Color(0xFFE6FFFA);
+        final valBg = isHighlighted
+            ? const ui.Color(0xFFFFFBEB)
+            : (i % 2 == 0
+                ? const ui.Color(0xFFFFFFFF)
+                : const ui.Color(0xFFF8FAFC));
+
         tableRows.add(
           pw.TableRow(
             children: [
               await _paintFieldBox(
                 rowsData[i][0],
-                width: 195,
-                fontSize: 9.6,
+                width: labelW,
+                fontSize: 9.2,
                 isBold: true,
-                textColor: const ui.Color(0xFF0F4C5C),
-                bgColor: const ui.Color(0xFFF0FDFA),
-                vPad: 4.5,
+                textColor: isHighlighted
+                    ? const ui.Color(0xFF78350F)
+                    : const ui.Color(0xFF0F4C5C),
+                bgColor: labelBg,
+                vPad: 3.8,
               ),
               await _paintFieldBox(
-                rowsData[i][1],
-                width: w - 195,
-                fontSize: 9.6,
-                isBold: i == 0 || i == 1 || i == 2 || i == 8 || i == 10,
+                rowsData[i][1].isEmpty ? '—' : rowsData[i][1],
+                width: valueW,
+                fontSize: 9.2,
+                isBold: i == 0 || i == 1 || isHighlighted,
                 textColor: const ui.Color(0xFF0F172A),
-                bgColor: bg,
-                vPad: 4.5,
+                bgColor: valBg,
+                vPad: 3.8,
               ),
             ],
           ),
         );
       }
 
-      final sigLeft = await _paintFieldBox(
-        'অভিভাবকের স্বাক্ষর',
-        width: 160,
-        fontSize: 9.5,
-        isBold: true,
-        align: ui.TextAlign.center,
-        bgColor: const ui.Color(0xFFF8FAFC),
-        borderColor: const ui.Color(0xFF94A3B8),
-      );
-      final sigRight = await _paintFieldBox(
-        'প্রধান শিক্ষকের স্বাক্ষর',
-        width: 160,
-        fontSize: 9.5,
-        isBold: true,
-        align: ui.TextAlign.center,
-        bgColor: const ui.Color(0xFFF8FAFC),
-        borderColor: const ui.Color(0xFF94A3B8),
+      final signatureRow = await _buildSignatureRow(
+        totalWidth: w,
+        verifierName: _verifierTeacherCtrl.text,
       );
 
       doc.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(22),
+          margin: const pw.EdgeInsets.all(20),
           build: (context) => pw.Container(
             decoration: pw.BoxDecoration(
               border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
@@ -431,26 +522,25 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                banner,
+                topStrip,
                 pw.SizedBox(height: 4),
+                banner,
+                pw.SizedBox(height: 3.5),
                 subHeader,
-                pw.SizedBox(height: 5),
+                pw.SizedBox(height: 4.5),
                 title,
-                pw.SizedBox(height: 7),
+                pw.SizedBox(height: 6),
                 pw.Table(
                   border:
                       pw.TableBorder.all(color: PdfColors.teal700, width: 0.7),
                   columnWidths: {
-                    0: const pw.FixedColumnWidth(195),
-                    1: const pw.FixedColumnWidth(w - 195),
+                    0: const pw.FixedColumnWidth(labelW),
+                    1: const pw.FixedColumnWidth(valueW),
                   },
                   children: tableRows,
                 ),
                 pw.Spacer(),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [sigLeft, sigRight],
-                ),
+                signatureRow,
               ],
             ),
           ),
@@ -465,7 +555,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
 
       final safeName =
           _nameCtrl.text.trim().replaceAll(RegExp(r'[^\w\u0980-\u09ff]+'), '_');
-      final file = File('${dir.path}/Admission_${safeName}.pdf');
+      final file = File('${dir.path}/Admission_$safeName.pdf');
       await file.writeAsBytes(bytes, flush: true);
 
       if (!mounted) return;
@@ -488,8 +578,8 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     try {
       final doc = pw.Document();
       const double w = 524;
-      const double photoW = 88;
-      const double labelW = 200;
+      const double photoW = 86;
+      const double labelW = 198;
       const double valueW = w - labelW;
 
       final topStrip = await _paintFieldBox(
@@ -514,39 +604,39 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         bgColor: const ui.Color(0xFFCCFBF1),
         borderColor: const ui.Color(0xFF0F766E),
         borderRadius: 6,
-        vPad: 5.5,
+        vPad: 5.0,
       );
 
       final locationAndEstBox = await _paintFieldBox(
         'কালিগঞ্জ, গাজীপুর  |  স্থাপিত: ১৯৮৯',
         width: w,
-        fontSize: 10.0,
+        fontSize: 9.8,
         isBold: true,
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFF0F4C5C),
         bgColor: const ui.Color(0xFFF0FDFA),
         borderColor: const ui.Color(0xFF2DD4BF),
         borderRadius: 5,
-        vPad: 3.5,
+        vPad: 3.0,
       );
 
       final title = await _paintFieldBox(
         'নতুন শিক্ষার্থী ভর্তি আবেদন ফর্ম',
         width: w,
-        fontSize: 12.0,
+        fontSize: 11.6,
         isBold: true,
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFF78350F),
         bgColor: const ui.Color(0xFFFEF3C7),
         borderColor: const ui.Color(0xFFF59E0B),
         borderRadius: 5,
-        vPad: 4.5,
+        vPad: 4.0,
       );
 
       final photoBox = await _paintFieldBox(
         'শিক্ষার্থীর ছবি\n(পাসপোর্ট সাইজ)',
         width: photoW,
-        fontSize: 8.0,
+        fontSize: 7.8,
         isBold: true,
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFF0F4C5C),
@@ -554,7 +644,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         borderColor: const ui.Color(0xFF0F766E),
         borderRadius: 5,
         hPad: 4,
-        vPad: 11,
+        vPad: 10,
       );
 
       final blankRows = [
@@ -565,8 +655,10 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         'লিঙ্গ (ছেলে / মেয়ে)',
         'যে শ্রেণিতে ভর্তি হতে ইচ্ছুক',
         'পিতার নাম',
+        'পিতার নাম (ইংরেজিতে)',
         'পিতার এনআইডি নম্বর',
         'মাতার নাম',
+        'মাতার নাম (ইংরেজিতে)',
         'মাতার এনআইডি নম্বর',
         'মাতার বিকাশ / নগদ নম্বর',
         'অভিভাবকের মোবাইল নম্বর',
@@ -590,7 +682,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
               await _paintFieldBox(
                 blankRows[i],
                 width: labelW,
-                fontSize: 9.4,
+                fontSize: 9.0,
                 isBold: true,
                 textColor: isHighlightedRow
                     ? const ui.Color(0xFF78350F)
@@ -598,15 +690,15 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                 bgColor: isHighlightedRow
                     ? const ui.Color(0xFFFEF3C7)
                     : const ui.Color(0xFFE6FFFA),
-                vPad: 4.2,
+                vPad: 3.6,
               ),
               await _paintFieldBox(
                 '',
                 width: valueW,
-                fontSize: 9.4,
+                fontSize: 9.0,
                 textColor: const ui.Color(0xFF0F172A),
                 bgColor: rowValueBg,
-                vPad: 4.2,
+                vPad: 3.6,
               ),
             ],
           ),
@@ -616,39 +708,18 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       final noteBox = await _paintFieldBox(
         'বিশেষ দ্রষ্টব্য: অনুগ্রহ করে স্পষ্ট অক্ষরে তথ্য লিখে ফর্মটি পূরণ করুন এবং নির্ধারিত সময়ের মধ্যে বিদ্যালয়ে জমা দিন অথবা ভর্তি কার্যক্রমের সাথে যুক্ত শিক্ষকের কাছে হস্তান্তর করুন।',
         width: w - photoW - 8,
-        fontSize: 8.7,
+        fontSize: 8.5,
         isBold: true,
         textColor: const ui.Color(0xFF1E293B),
         bgColor: const ui.Color(0xFFF8FAFC),
         borderColor: const ui.Color(0xFF94A3B8),
         borderRadius: 5,
-        vPad: 5.5,
+        vPad: 5.0,
       );
 
-      final sigGuardian = await _paintFieldBox(
-        'অভিভাবকের স্বাক্ষর ও তারিখ',
-        width: 185,
-        fontSize: 9.5,
-        isBold: true,
-        align: ui.TextAlign.center,
-        textColor: const ui.Color(0xFF0F4C5C),
-        bgColor: const ui.Color(0xFFF0FDFA),
-        borderColor: const ui.Color(0xFF0F766E),
-        borderRadius: 5,
-        vPad: 5.5,
-      );
-
-      final sigOffice = await _paintFieldBox(
-        'গ্রহণকারীর / প্রধান শিক্ষকের স্বাক্ষর',
-        width: 205,
-        fontSize: 9.5,
-        isBold: true,
-        align: ui.TextAlign.center,
-        textColor: const ui.Color(0xFF0F4C5C),
-        bgColor: const ui.Color(0xFFF0FDFA),
-        borderColor: const ui.Color(0xFF0F766E),
-        borderRadius: 5,
-        vPad: 5.5,
+      final signatureRow = await _buildSignatureRow(
+        totalWidth: w,
+        verifierName: _verifierTeacherCtrl.text,
       );
 
       doc.addPage(
@@ -665,22 +736,19 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
                 topStrip,
-                pw.SizedBox(height: 4),
+                pw.SizedBox(height: 3.5),
                 schoolTitle,
-                pw.SizedBox(height: 4),
+                pw.SizedBox(height: 3.5),
                 locationAndEstBox,
-                pw.SizedBox(height: 5),
+                pw.SizedBox(height: 4.5),
                 title,
-                pw.SizedBox(height: 7),
+                pw.SizedBox(height: 6),
                 pw.Row(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    noteBox,
-                    photoBox,
-                  ],
+                  children: [noteBox, photoBox],
                 ),
-                pw.SizedBox(height: 8),
+                pw.SizedBox(height: 6),
                 pw.Table(
                   border:
                       pw.TableBorder.all(color: PdfColors.teal700, width: 0.75),
@@ -691,10 +759,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                   children: tableRows,
                 ),
                 pw.Spacer(),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [sigGuardian, sigOffice],
-                ),
+                signatureRow,
               ],
             ),
           ),
@@ -725,6 +790,45 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     }
   }
 
+  Widget _sectionCard({
+    required String title,
+    required IconData icon,
+    required List<Widget> children,
+  }) {
+    return Card(
+      elevation: 1.5,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.teal.shade100),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: Colors.teal.shade800, size: 20),
+                const SizedBox(width: 6),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Colors.teal.shade900,
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 16),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -736,7 +840,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
             Text(widget.schoolName, style: const TextStyle(fontSize: 12)),
           ],
         ),
-        backgroundColor: Colors.teal,
+        backgroundColor: const Color(0xFF0F4C5C),
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -762,8 +866,12 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
           children: [
             Card(
               color: Colors.teal.shade50,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: Colors.teal.shade200),
+              ),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -789,194 +897,234 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'শিক্ষার্থীর পূর্ণ নাম',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'শিক্ষার্থীর নাম লিখুন'
-                  : null,
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _nameEnglishCtrl,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                labelText: 'শিক্ষার্থীর নাম (ইংরেজিতে)',
-                hintText: 'e.g. MD. AYUB HOSSAIN',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _birthRegCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'শিক্ষার্থীর জন্ম নিবন্ধন নম্বর',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
+            const SizedBox(height: 12),
+
+            _sectionCard(
+              title: 'শিক্ষার্থীর তথ্য',
+              icon: Icons.child_care,
               children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _dobCtrl,
-                    readOnly: true,
-                    onTap: _pickDate,
-                    decoration: const InputDecoration(
-                      labelText: 'জন্ম তারিখ',
-                      suffixIcon: Icon(Icons.calendar_today),
-                      border: OutlineInputBorder(),
-                    ),
+                TextFormField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'শিক্ষার্থীর পূর্ণ নাম',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'শিক্ষার্থীর নাম লিখুন'
+                      : null,
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _nameEnglishCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'শিক্ষার্থীর নাম (ইংরেজিতে)',
+                    hintText: 'e.g. MD. AYUB HOSSAIN',
+                    border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    value: _selectedGender,
-                    decoration: const InputDecoration(
-                      labelText: 'লিঙ্গ',
-                      border: OutlineInputBorder(),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _birthRegCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'শিক্ষার্থীর জন্ম নিবন্ধন নম্বর',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _dobCtrl,
+                        readOnly: true,
+                        onTap: _pickDate,
+                        decoration: const InputDecoration(
+                          labelText: 'জন্ম তারিখ',
+                          suffixIcon: Icon(Icons.calendar_today),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'ছেলে', child: Text('ছেলে')),
-                      DropdownMenuItem(value: 'মেয়ে', child: Text('মেয়ে')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _selectedGender = val);
-                      }
-                    },
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: _selectedGender,
+                        decoration: const InputDecoration(
+                          labelText: 'লিঙ্গ',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 'ছেলে', child: Text('ছেলে')),
+                          DropdownMenuItem(value: 'মেয়ে', child: Text('মেয়ে')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _selectedGender = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _rollCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'রোল নম্বর (প্রযোজ্য ক্ষেত্রে)',
+                    border: OutlineInputBorder(),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _rollCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'রোল নম্বর (প্রযোজ্য ক্ষেত্রে)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _fatherCtrl,
-              decoration: const InputDecoration(
-                labelText: 'পিতার নাম',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'পিতার নাম লিখুন' : null,
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _fatherNidCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'পিতার এনআইডি নম্বর',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _motherCtrl,
-              decoration: const InputDecoration(
-                labelText: 'মাতার নাম',
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'মাতার নাম লিখুন' : null,
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _motherNidCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'মাতার এনআইডি নম্বর',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _motherBkashNagadCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'মাতার বিকাশ / নগদ নম্বর',
-                prefixIcon: Icon(Icons.account_balance_wallet),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'অভিভাবকের মোবাইল নম্বর',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            if (!_isJunior) ...[
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'ধর্মীয় বিষয় নির্বাচন:',
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
-                      ...kAdmissionReligionSubjects.map(
-                        (subj) => RadioListTile<String>(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title:
-                              Text(subj, style: const TextStyle(fontSize: 13.5)),
-                          value: subj,
-                          groupValue: _selectedReligion,
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() => _selectedReligion = val);
-                            }
-                          },
-                        ),
-                      ),
-                    ],
+
+            _sectionCard(
+              title: 'পিতা ও মাতার তথ্য',
+              icon: Icons.family_restroom,
+              children: [
+                TextFormField(
+                  controller: _fatherCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'পিতার নাম (বাংলায়)',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'পিতার নাম লিখুন'
+                      : null,
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _fatherEnglishCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'পিতার নাম (ইংরেজিতে)',
+                    hintText: 'e.g. MD. ABDUR RAHMAN',
+                    border: OutlineInputBorder(),
                   ),
                 ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _prevSchoolCtrl,
-              decoration: const InputDecoration(
-                labelText: 'পূর্ববর্তী বিদ্যালয় (যদি থাকে)',
-                border: OutlineInputBorder(),
-              ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _fatherNidCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'পিতার এনআইডি নম্বর',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _motherCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'মাতার নাম (বাংলায়)',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'মাতার নাম লিখুন'
+                      : null,
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _motherEnglishCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'মাতার নাম (ইংরেজিতে)',
+                    hintText: 'e.g. MOST. FATEMA BEGUM',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _motherNidCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'মাতার এনআইডি নম্বর',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _motherBkashNagadCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'মাতার বিকাশ / নগদ নম্বর',
+                    prefixIcon: Icon(Icons.account_balance_wallet),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'অভিভাবকের মোবাইল নম্বর',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            TextFormField(
-              controller: _addressCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'বর্তমান ঠিকানা',
-                border: OutlineInputBorder(),
-              ),
+
+            _sectionCard(
+              title: 'অন্যান্য ও যাচাইকারী তথ্য',
+              icon: Icons.verified_user,
+              children: [
+                if (!_isJunior) ...[
+                  const Text(
+                    'ধর্মীয় বিষয় নির্বাচন:',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  ...kAdmissionReligionSubjects.map(
+                    (subj) => RadioListTile<String>(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(subj, style: const TextStyle(fontSize: 13.5)),
+                      value: subj,
+                      groupValue: _selectedReligion,
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _selectedReligion = val);
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                TextFormField(
+                  controller: _prevSchoolCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'পূর্ববর্তী বিদ্যালয় (যদি থাকে)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _addressCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'বর্তমান ঠিকানা',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _verifierTeacherCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'যাচাইকারী শিক্ষকের নাম (PDF-এর মাঝে থাকবে)',
+                    prefixIcon: Icon(Icons.person_outline),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 18),
+
+            const SizedBox(height: 6),
             SizedBox(
               height: 48,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.teal,
+                  backgroundColor: const Color(0xFF0F4C5C),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(24),
@@ -1039,6 +1187,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 14),
           ],
         ),
       ),
