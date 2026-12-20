@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -9,9 +11,13 @@ import 'package:pdf/widgets.dart' as pw;
 
 class CasualLeaveRecord {
   final String id;
+  final String userUid;
+  final String schoolDocId;
   final String schoolName;
   final String teacherName;
   final String designation;
+  final String startDateIso;
+  final String endDateIso;
   final String startDateStr;
   final String endDateStr;
   final int totalDays;
@@ -22,9 +28,13 @@ class CasualLeaveRecord {
 
   const CasualLeaveRecord({
     required this.id,
+    required this.userUid,
+    required this.schoolDocId,
     required this.schoolName,
     required this.teacherName,
     required this.designation,
+    required this.startDateIso,
+    required this.endDateIso,
     required this.startDateStr,
     required this.endDateStr,
     required this.totalDays,
@@ -33,10 +43,40 @@ class CasualLeaveRecord {
     required this.sealColorKey,
     required this.createdAtStr,
   });
+
+  factory CasualLeaveRecord.fromDoc(DocumentSnapshot doc) {
+    final d = (doc.data() as Map<String, dynamic>?) ?? {};
+    return CasualLeaveRecord(
+      id: doc.id,
+      userUid: (d['userUid'] ?? '').toString(),
+      schoolDocId: (d['schoolDocId'] ?? '').toString(),
+      schoolName: (d['schoolName'] ?? '').toString(),
+      teacherName: (d['teacherName'] ?? '').toString(),
+      designation: (d['designation'] ?? 'সহকারী শিক্ষক').toString(),
+      startDateIso: (d['startDateIso'] ?? '').toString(),
+      endDateIso: (d['endDateIso'] ?? '').toString(),
+      startDateStr: (d['startDateStr'] ?? '').toString(),
+      endDateStr: (d['endDateStr'] ?? '').toString(),
+      totalDays: (d['totalDays'] is int)
+          ? d['totalDays'] as int
+          : int.tryParse('${d['totalDays'] ?? 1}') ?? 1,
+      reason: (d['reason'] ?? '').toString(),
+      approverTitle: (d['approverTitle'] ?? 'প্রধান শিক্ষক').toString(),
+      sealColorKey: (d['sealColorKey'] ?? 'teal').toString(),
+      createdAtStr: (d['createdAtStr'] ?? '').toString(),
+    );
+  }
 }
 
 class CasualLeaveScreen extends StatefulWidget {
-  const CasualLeaveScreen({super.key});
+  final String? schoolDocId;
+  final String? initialSchoolName;
+
+  const CasualLeaveScreen({
+    super.key,
+    this.schoolDocId,
+    this.initialSchoolName,
+  });
 
   @override
   State<CasualLeaveScreen> createState() => _CasualLeaveScreenState();
@@ -45,9 +85,7 @@ class CasualLeaveScreen extends StatefulWidget {
 class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _schoolNameController = TextEditingController(
-    text: 'জামালপুর নগরপাড়া সরকারি প্রাথমিক বিদ্যালয়',
-  );
+  late final TextEditingController _schoolNameController;
   final TextEditingController _teacherNameController = TextEditingController();
   final TextEditingController _designationController = TextEditingController(
     text: 'সহকারী শিক্ষক',
@@ -63,8 +101,41 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
   DateTime _endDate = DateTime.now();
   String _sealColorKey = 'teal';
   bool _isGeneratingPdf = false;
+  bool _isSaving = false;
 
-  final List<CasualLeaveRecord> _leaveRecords = [];
+  List<CasualLeaveRecord> _latestRecords = [];
+
+  static const _bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+  String _toBn(String input) {
+    return input.replaceAllMapped(
+      RegExp(r'\d'),
+      (m) => _bnDigits[int.parse(m.group(0)!)],
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+    return _toBn('$day/$month/$year');
+  }
+
+  String _toIsoDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
+  }
+
+  DateTime? _parseIsoDate(String iso) {
+    final parts = iso.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    return DateTime(y, m, d);
+  }
 
   int get _totalDays {
     final start = DateTime(_startDate.year, _startDate.month, _startDate.day);
@@ -73,11 +144,26 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     return diff > 0 ? diff : 1;
   }
 
-  String _formatDate(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final year = date.year.toString();
-    return '$day/$month/$year';
+  CollectionReference> get _recordsCol {
+    final schoolId = (widget.schoolDocId ?? '').trim();
+    if (schoolId.isNotEmpty) {
+      return FirebaseFirestore.instance
+          .collection('schools')
+          .doc(schoolId)
+          .collection('casual_leave_records');
+    }
+    return FirebaseFirestore.instance.collection('casual_leave_records');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final initialSchool = (widget.initialSchoolName ?? '').trim();
+    _schoolNameController = TextEditingController(
+      text: initialSchool.isNotEmpty
+          ? initialSchool
+          : 'জামালপুর নগরপাড়া সরকারি প্রাথমিক বিদ্যালয়',
+    );
   }
 
   Color _getSealColor() {
@@ -103,44 +189,60 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
       setState(() {
         if (isStart) {
           _startDate = picked;
-          if (_endDate.isBefore(_startDate)) {
-            _endDate = _startDate;
-          }
+          if (_endDate.isBefore(_startDate)) _endDate = _startDate;
         } else {
           _endDate = picked;
-          if (_endDate.isBefore(_startDate)) {
-            _startDate = _endDate;
-          }
+          if (_endDate.isBefore(_startDate)) _startDate = _endDate;
         }
       });
     }
   }
 
-  void _saveLeaveRecord() {
+  Future<void> _saveLeaveRecord() async {
     if (!_formKey.currentState!.validate()) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('রেকর্ড সেভ করতে লগইন থাকা প্রয়োজন।')),
+      );
+      return;
+    }
 
-    final teacher = _teacherNameController.text.trim();
-    final record = CasualLeaveRecord(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      schoolName: _schoolNameController.text.trim(),
-      teacherName: teacher,
-      designation: _designationController.text.trim(),
-      startDateStr: _formatDate(_startDate),
-      endDateStr: _formatDate(_endDate),
-      totalDays: _totalDays,
-      reason: _reasonController.text.trim(),
-      approverTitle: _approverTitleController.text.trim(),
-      sealColorKey: _sealColorKey,
-      createdAtStr: _formatDate(DateTime.now()),
-    );
+    setState(() => _isSaving = true);
+    try {
+      final teacher = _teacherNameController.text.trim();
+      await _recordsCol.add({
+        'userUid': user.uid,
+        'schoolDocId': (widget.schoolDocId ?? '').trim(),
+        'schoolName': _schoolNameController.text.trim(),
+        'teacherName': teacher,
+        'designation': _designationController.text.trim(),
+        'startDateIso': _toIsoDate(_startDate),
+        'endDateIso': _toIsoDate(_endDate),
+        'startDateStr': _formatDate(_startDate),
+        'endDateStr': _formatDate(_endDate),
+        'totalDays': _totalDays,
+        'reason': _reasonController.text.trim(),
+        'approverTitle': _approverTitleController.text.trim(),
+        'sealColorKey': _sealColorKey,
+        'createdAtStr': _formatDate(DateTime.now()),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
 
-    setState(() {
-      _leaveRecords.insert(0, record);
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$teacher-এর নৈমিত্তিক ছুটির রেকর্ড সংরক্ষিত হয়েছে।')),
-    );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$teacher-এর ছুটির রেকর্ড ফায়ারস্টোরে সেভ হয়েছে।'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('সেভ করতে সমস্যা হয়েছে: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   void _loadRecordToForm(CasualLeaveRecord record) {
@@ -151,16 +253,29 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
       _reasonController.text = record.reason;
       _approverTitleController.text = record.approverTitle;
       _sealColorKey = record.sealColorKey;
+      final s = _parseIsoDate(record.startDateIso);
+      final e = _parseIsoDate(record.endDateIso);
+      if (s != null) _startDate = s;
+      if (e != null) _endDate = e;
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('রেকর্ডের তথ্য আবেদনপত্রে লোড করা হয়েছে।')),
     );
   }
 
-  void _deleteRecord(String id) {
-    setState(() {
-      _leaveRecords.removeWhere((item) => item.id == id);
-    });
+  Future<void> _deleteRecord(String id) async {
+    try {
+      await _recordsCol.doc(id).delete();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('রেকর্ড মুছে ফেলা হয়েছে।')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ডিলিট করতে সমস্যা হয়েছে: $e')),
+      );
+    }
   }
 
   Future<pw.Widget> _paintBoxText(
@@ -187,29 +302,25 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
       fontSize: fontSize,
       fontWeight: isBold ? ui.FontWeight.bold : ui.FontWeight.normal,
     );
-
     final textStyle = ui.TextStyle(
       color: textColor,
       fontSize: fontSize,
       fontWeight: isBold ? ui.FontWeight.bold : ui.FontWeight.normal,
     );
-
     final builder = ui.ParagraphBuilder(paragraphStyle)
       ..pushStyle(textStyle)
       ..addText(safeText);
-
     final paragraph = builder.build();
     paragraph.layout(ui.ParagraphConstraints(width: innerWidth));
 
-    final double minTextHeight = fontSize + 4;
-    final double textHeight =
+    final minTextHeight = fontSize + 4;
+    final textHeight =
         paragraph.height < minTextHeight ? minTextHeight : paragraph.height;
-    final double totalHeight = fixedHeight ?? (textHeight + (vPad * 2));
+    final totalHeight = fixedHeight ?? (textHeight + (vPad * 2));
 
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
     canvas.scale(scale, scale);
-
     final rect = ui.Rect.fromLTWH(0, 0, width, totalHeight);
 
     if (bgColor != null) {
@@ -225,7 +336,6 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
         canvas.drawRect(rect, fillPaint);
       }
     }
-
     if (borderColor != null && borderWidth > 0) {
       final borderPaint = ui.Paint()
         ..color = borderColor
@@ -245,19 +355,17 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
       }
     }
 
-    final double dy = fixedHeight != null
+    final dy = fixedHeight != null
         ? ((fixedHeight - paragraph.height) / 2).clamp(0.0, fixedHeight)
         : vPad;
-
     canvas.drawParagraph(paragraph, ui.Offset(hPad, dy));
 
     final picture = recorder.endRecording();
-    final int imgW = (width * scale).ceil().clamp(1, 4500);
-    final int imgH = (totalHeight * scale).ceil().clamp(1, 4500);
-
-    final ui.Image image = await picture.toImage(imgW, imgH);
-    final ByteData? byteData =
-        await image.toByteData(format: ui.ImageByteFormat.png);
+    final image = await picture.toImage(
+      (width * scale).ceil().clamp(1, 4500),
+      (totalHeight * scale).ceil().clamp(1, 4500),
+    );
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     picture.dispose();
 
@@ -269,7 +377,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     );
   }
 
-  Future<Uint8List> _buildLeavePdfBytes() async {
+  Future<Uint8List> _buildLeavePdfBytes(List<CasualLeaveRecord> allRecords) async {
     final doc = pw.Document();
     final schoolName = _schoolNameController.text.trim();
     final teacherName = _teacherNameController.text.trim().isEmpty
@@ -283,53 +391,62 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     final sealUiColor = _getSealColor();
     final startStr = _formatDate(_startDate);
     final endStr = _formatDate(_endDate);
+    final daysBn = _toBn('$_totalDays');
+    final todayBn = _formatDate(DateTime.now());
+
+    final teacherHistory = allRecords
+        .where((r) => r.teacherName.trim() == teacherName.trim())
+        .toList()
+        .reversed
+        .toList();
+
+    final int previousLeaveDays =
+        teacherHistory.fold<int>(0, (sum, r) => sum + r.totalDays);
+    final int currentLeaveDays = _totalDays;
+    final int cumulativeLeaveDays = previousLeaveDays + currentLeaveDays;
+    const int annualQuota = 20;
+    final int remainingLeaveDays = annualQuota - cumulativeLeaveDays;
 
     final headerBox = await _paintBoxText(
-      '$schoolName\nনৈমিত্তিক ছুটির আবেদনপত্র',
-      width: 530,
-      fontSize: 13.0,
+      '$schoolName\nনৈমিত্তিক ছুটির আবেদনপত্র ও ব্যক্তিগত ছুটির খতিয়ান',
+      width: 545,
+      fontSize: 12.5,
       isBold: true,
       align: ui.TextAlign.center,
       textColor: const ui.Color(0xFF042F2E),
       bgColor: const ui.Color(0xFFF0FDFA),
       borderColor: const ui.Color(0xFF0F766E),
       borderRadius: 6,
-      vPad: 7,
+      vPad: 6,
     );
 
     final addresseeBox = await _paintBoxText(
-      'তারিখ: ${_formatDate(DateTime.now())}\n\nবরাবর,\n$approverTitle\n$schoolName\n\nবিষয়: $_totalDays দিনের নৈমিত্তিক ছুটির জন্য আবেদন।',
-      width: 530,
-      fontSize: 10.5,
-      isBold: false,
-      align: ui.TextAlign.left,
-      vPad: 4,
+      'তারিখ: $todayBn\n\nবরাবর,\n$approverTitle\n$schoolName\n\nবিষয়: $daysBn দিনের নৈমিত্তিক ছুটির জন্য আবেদন।',
+      width: 545,
+      fontSize: 10.0,
+      vPad: 3,
     );
 
     final bodyBox = await _paintBoxText(
-      'মহোদয়,\nসবিনয় নিবেদন এই যে, আমি নিম্নস্বাক্ষরকারী $teacherName, $designation হিসেবে অত্র বিদ্যালয়ে কর্মরত আছি। $reason আমি আগামী $startStr থেকে $endStr তারিখ পর্যন্ত মোট $_totalDays দিন নৈমিত্তিক ছুটিতে থাকতে ইচ্ছুক।\n\nঅতএব, উক্ত $_totalDays দিনের নৈমিত্তিক ছুটি মঞ্জুর করে বাধিত করবেন।',
-      width: 530,
-      fontSize: 10.5,
-      isBold: false,
-      align: ui.TextAlign.left,
-      vPad: 6,
+      'মহোদয়,\nসবিনয় নিবেদন এই যে, আমি নিম্নস্বাক্ষরকারী $teacherName, $designation হিসেবে অত্র বিদ্যালয়ে কর্মরত আছি। $reason আমি আগামী $startStr থেকে $endStr তারিখ পর্যন্ত মোট $daysBn দিন নৈমিত্তিক ছুটিতে থাকতে ইচ্ছুক।\n\nঅতএব, উক্ত $daysBn দিনের নৈমিত্তিক ছুটি মঞ্জুর করে বাধিত করবেন।',
+      width: 545,
+      fontSize: 10.0,
+      vPad: 5,
     );
 
     final applicantSigBox = await _paintBoxText(
       'আবেদনকারীর স্বাক্ষর\n\nনাম: $teacherName\nপদবি: $designation',
-      width: 230,
-      fontSize: 9.5,
-      isBold: false,
-      align: ui.TextAlign.left,
+      width: 245,
+      fontSize: 9.0,
       borderColor: const ui.Color(0xFF94A3B8),
       borderRadius: 5,
-      vPad: 6,
+      vPad: 5,
     );
 
     final sealBox = await _paintBoxText(
       'অনুমোদনকারীর স্বাক্ষর ও সিল\n\n$approverTitle\n$schoolName',
-      width: 230,
-      fontSize: 9.5,
+      width: 245,
+      fontSize: 9.0,
       isBold: true,
       align: ui.TextAlign.center,
       textColor: sealUiColor,
@@ -337,36 +454,172 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
       borderColor: sealUiColor,
       borderWidth: 1.5,
       borderRadius: 6,
+      vPad: 5,
+    );
+
+    final teacherProfileLeft = await _paintBoxText(
+      'শিক্ষকের ব্যক্তিগত রেকর্ড\n\nনাম: $teacherName\nপদবি: $designation\nপ্রতিষ্ঠান: $schoolName',
+      width: 210,
+      fontSize: 9.0,
+      isBold: true,
+      align: ui.TextAlign.left,
+      bgColor: const ui.Color(0xFFF8FAFC),
+      borderColor: const ui.Color(0xFF0F766E),
+      borderRadius: 5,
       vPad: 6,
     );
 
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(24),
-        build: (context) => pw.Container(
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColors.teal800, width: 1.2),
-            borderRadius: pw.BorderRadius.circular(8),
-          ),
-          padding: const pw.EdgeInsets.all(14),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              headerBox,
-              pw.SizedBox(height: 12),
-              addresseeBox,
-              pw.SizedBox(height: 10),
-              bodyBox,
-              pw.SizedBox(height: 28),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [applicantSigBox, sealBox],
-              ),
-            ],
-          ),
+    final summaryRight = await _paintBoxText(
+      'নৈমিত্তিক ছুটির সারাংশ (বার্ষিক কোটা: ${_toBn('$annualQuota')} দিন)\n'
+      '• পূর্ববর্তী ভোগকৃত ছুটি: ${_toBn('$previousLeaveDays')} দিন\n'
+      '• বর্তমান আবেদনকৃত ছুটি: ${_toBn('$currentLeaveDays')} দিন\n'
+      '• মোট ভোগকৃত ছুটি (কিউমুলেটিভ): ${_toBn('$cumulativeLeaveDays')} দিন\n'
+      '• অবশিষ্ট ছুটি: ${_toBn('$remainingLeaveDays')} দিন',
+      width: 325,
+      fontSize: 9.0,
+      isBold: true,
+      align: ui.TextAlign.left,
+      bgColor: const ui.Color(0xFFECFDF5),
+      borderColor: const ui.Color(0xFF0F766E),
+      borderRadius: 5,
+      vPad: 6,
+    );
+
+    const tableHeaders = [
+      'ক্রমিক',
+      'তারিখ / মেয়াদ',
+      'কারণ',
+      'পূর্বের ছুটি',
+      'বর্তমান ছুটি',
+      'মোট ছুটি',
+    ];
+    const colWidths = [42.0, 128.0, 159.0, 72.0, 72.0, 72.0];
+
+    final headerWidgets = <pw.Widget>[];
+    for (int i = 0; i < tableHeaders.length; i++) {
+      headerWidgets.add(
+        await _paintBoxText(
+          tableHeaders[i],
+          width: colWidths[i],
+          fontSize: 8.5,
+          isBold: true,
+          align: ui.TextAlign.center,
+          textColor: const ui.Color(0xFFFFFFFF),
+          bgColor: const ui.Color(0xFF0F4C5C),
+          vPad: 4,
         ),
+      );
+    }
+
+    final tableRows = <pw.TableRow>[pw.TableRow(children: headerWidgets)];
+    int runningTotal = 0;
+    int serial = 1;
+
+    for (final rec in teacherHistory) {
+      final prev = runningTotal;
+      runningTotal += rec.totalDays;
+      final rowVals = [
+        _toBn('$serial'),
+        '${_toBn(rec.startDateStr)} - ${_toBn(rec.endDateStr)}',
+        rec.reason,
+        _toBn('$prev দিন'),
+        _toBn('${rec.totalDays} দিন'),
+        _toBn('$runningTotal দিন'),
+      ];
+      final cells = <pw.Widget>[];
+      for (int c = 0; c < rowVals.length; c++) {
+        cells.add(
+          await _paintBoxText(
+            rowVals[c],
+            width: colWidths[c],
+            fontSize: 8.2,
+            isBold: c == 5,
+            align: c == 2 ? ui.TextAlign.left : ui.TextAlign.center,
+            bgColor: serial % 2 == 0
+                ? const ui.Color(0xFFF0FDFA)
+                : const ui.Color(0xFFFFFFFF),
+            vPad: 3.5,
+          ),
+        );
+      }
+      tableRows.add(pw.TableRow(children: cells));
+      serial++;
+    }
+
+    final finalPrev = runningTotal;
+    final finalTotal = finalPrev + currentLeaveDays;
+    final currentVals = [
+      _toBn('$serial'),
+      '$startStr - $endStr (চলতি)',
+      reason,
+      _toBn('$finalPrev দিন'),
+      _toBn('$currentLeaveDays দিন'),
+      _toBn('$finalTotal দিন'),
+    ];
+    final currentCells = <pw.Widget>[];
+    for (int c = 0; c < currentVals.length; c++) {
+      currentCells.add(
+        await _paintBoxText(
+          currentVals[c],
+          width: colWidths[c],
+          fontSize: 8.2,
+          isBold: true,
+          align: c == 2 ? ui.TextAlign.left : ui.TextAlign.center,
+          textColor: const ui.Color(0xFF064E3B),
+          bgColor: const ui.Color(0xFFFEF3C7),
+          vPad: 3.5,
+        ),
+      );
+    }
+    tableRows.add(pw.TableRow(children: currentCells));
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(18),
+        build: (context) => [
+          pw.Container(
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.teal800, width: 1.2),
+              borderRadius: pw.BorderRadius.circular(8),
+            ),
+            padding: const pw.EdgeInsets.all(12),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                headerBox,
+                pw.SizedBox(height: 10),
+                addresseeBox,
+                pw.SizedBox(height: 8),
+                bodyBox,
+                pw.SizedBox(height: 20),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [applicantSigBox, sealBox],
+                ),
+                pw.SizedBox(height: 16),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [teacherProfileLeft, summaryRight],
+                ),
+                pw.SizedBox(height: 8),
+                pw.Table(
+                  border: pw.TableBorder.all(
+                    color: PdfColors.teal700,
+                    width: 0.7,
+                  ),
+                  columnWidths: {
+                    for (int i = 0; i < colWidths.length; i++)
+                      i: pw.FixedColumnWidth(colWidths[i]),
+                  },
+                  children: tableRows,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
 
@@ -375,10 +628,9 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
 
   Future<void> _downloadAndOpenLeavePdf() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isGeneratingPdf = true);
     try {
-      final bytes = await _buildLeavePdfBytes();
+      final bytes = await _buildLeavePdfBytes(_latestRecords);
       final dir = Platform.isAndroid
           ? (await getExternalStorageDirectory() ??
               await getApplicationDocumentsDirectory())
@@ -389,7 +641,6 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
           .replaceAll(RegExp(r'[^\w\u0980-\u09ff]+'), '_');
       final fileName =
           'Casual_Leave_${cleanName.isEmpty ? "Teacher" : cleanName}_${DateTime.now().millisecondsSinceEpoch}.pdf';
-
       final file = File('${dir.path}/$fileName');
       await file.writeAsBytes(bytes, flush: true);
 
@@ -397,7 +648,6 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('PDF তৈরি হয়েছে: $fileName')),
       );
-
       await OpenFilex.open(file.path);
     } catch (e) {
       if (!mounted) return;
@@ -405,9 +655,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
         SnackBar(content: Text('PDF তৈরিতে সমস্যা হয়েছে: $e')),
       );
     } finally {
-      if (mounted) {
-        setState(() => _isGeneratingPdf = false);
-      }
+      if (mounted) setState(() => _isGeneratingPdf = false);
     }
   }
 
@@ -431,6 +679,8 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     final approverTitle = _approverTitleController.text.trim();
     final startStr = _formatDate(_startDate);
     final endStr = _formatDate(_endDate);
+    final daysBn = _toBn('$_totalDays');
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
       appBar: AppBar(
@@ -476,7 +726,6 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                 controller: _teacherNameController,
                 decoration: const InputDecoration(
                   labelText: 'শিক্ষকের নাম',
-                  hintText: 'যেমন: মোঃ আইয়ুব হোসেন ভূইয়া',
                   border: OutlineInputBorder(),
                 ),
                 onChanged: (_) => setState(() {}),
@@ -514,7 +763,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'মোট ছুটির দিন: $_totalDays দিন',
+                'মোট ছুটির দিন: $daysBn দিন',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
@@ -549,9 +798,7 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                   DropdownMenuItem(value: 'red', child: Text('গাঢ় লাল')),
                 ],
                 onChanged: (val) {
-                  if (val != null) {
-                    setState(() => _sealColorKey = val);
-                  }
+                  if (val != null) setState(() => _sealColorKey = val);
                 },
               ),
               const SizedBox(height: 20),
@@ -603,12 +850,12 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                       Text(schoolName),
                       const SizedBox(height: 10),
                       Text(
-                        'বিষয়: $_totalDays দিনের নৈমিত্তিক ছুটির জন্য আবেদন।',
+                        'বিষয়: $daysBn দিনের নৈমিত্তিক ছুটির জন্য আবেদন।',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'মহোদয়,\nসবিনয় নিবেদন এই যে, আমি নিম্নস্বাক্ষরকারী ${teacherName.isEmpty ? "............................" : teacherName}, $designation হিসেবে অত্র বিদ্যালয়ে কর্মরত আছি। $reason আমি আগামী $startStr থেকে $endStr তারিখ পর্যন্ত মোট $_totalDays দিন নৈমিত্তিক ছুটিতে থাকতে ইচ্ছুক।\n\nঅতএব, উক্ত $_totalDays দিনের নৈমিত্তিক ছুটি মঞ্জুর করে বাধিত করবেন।',
+                        'মহোদয়,\nসবিনয় নিবেদন এই যে, আমি নিম্নস্বাক্ষরকারী ${teacherName.isEmpty ? "............................" : teacherName}, $designation হিসেবে অত্র বিদ্যালয়ে কর্মরত আছি। $reason আমি আগামী $startStr থেকে $endStr তারিখ পর্যন্ত মোট $daysBn দিন নৈমিত্তিক ছুটিতে থাকতে ইচ্ছুক।\n\nঅতএব, উক্ত $daysBn দিনের নৈমিত্তিক ছুটি মঞ্জুর করে বাধিত করবেন।',
                         style: const TextStyle(height: 1.45),
                       ),
                       const SizedBox(height: 22),
@@ -688,8 +935,14 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
               ),
               const SizedBox(height: 14),
               ElevatedButton.icon(
-                onPressed: _saveLeaveRecord,
-                icon: const Icon(Icons.bookmark_add),
+                onPressed: _isSaving ? null : _saveLeaveRecord,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.bookmark_add),
                 label: const Text('ছুটির রেকর্ডে সংরক্ষণ করুন'),
               ),
               const SizedBox(height: 10),
@@ -712,42 +965,72 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
                 label: const Text('আবেদনপত্র ডাউনলোড (PDF)'),
               ),
               const SizedBox(height: 22),
-              Text(
-                'ছুটির রেকর্ড (${_leaveRecords.length}টি)',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              StreamBuilder<QuerySnapshot>>(
+                stream: _recordsCol
+                    .orderBy('createdAt', descending: true)
+                    .snapshots(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Text('রেকর্ড লোড সমস্যা: ${snapshot.error}');
+                  }
+                  final docs = snapshot.data?.docs ?? [];
+                  final records = docs
+                      .map(CasualLeaveRecord.fromDoc)
+                      .where((r) =>
+                          currentUid == null ||
+                          r.userUid.isEmpty ||
+                          r.userUid == currentUid)
+                      .toList();
+                  _latestRecords = records;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'ছুটির রেকর্ড (${_toBn('${records.length}')}টি)',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (records.isEmpty)
+                        const Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(14),
+                            child: Text(
+                              'এখনো কোনো ছুটির রেকর্ড সেভ করা হয়নি।',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          ),
+                        )
+                      else
+                        ...records.map(
+                          (rec) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              onTap: () => _loadRecordToForm(rec),
+                              title: Text(
+                                '${rec.teacherName} (${_toBn('${rec.totalDays}')} দিন)',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'মেয়াদ: ${_toBn(rec.startDateStr)} - ${_toBn(rec.endDateStr)}\nকারণ: ${rec.reason} | সেভ: ${_toBn(rec.createdAtStr)}',
+                              ),
+                              isThreeLine: true,
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete, color: Colors.red),
+                                onPressed: () => _deleteRecord(rec.id),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
-              const SizedBox(height: 8),
-              if (_leaveRecords.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(14),
-                    child: Text(
-                      'এখনো কোনো ছুটির রেকর্ড সেভ করা হয়নি। ফর্ম পূরণ করে "ছুটির রেকর্ডে সংরক্ষণ করুন" চাপুন।',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ),
-                )
-              else
-                ..._leaveRecords.map(
-                  (rec) => Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      onTap: () => _loadRecordToForm(rec),
-                      title: Text(
-                        '${rec.teacherName} (${rec.totalDays} দিন)',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        'মেয়াদ: ${rec.startDateStr} - ${rec.endDateStr}\nকারণ: ${rec.reason} | সেভ: ${rec.createdAtStr}',
-                      ),
-                      isThreeLine: true,
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        onPressed: () => _deleteRecord(rec.id),
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
