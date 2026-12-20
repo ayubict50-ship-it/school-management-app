@@ -114,6 +114,12 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     );
   }
 
+  String _normalizeTeacherName(String name) {
+    var s = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    s = s.replaceFirst(RegExp(r'^(মো\.?|মোঃ|জনাব|শ্রী|শ্রীমতী)\s*'), '');
+    return s.toLowerCase();
+  }
+
   String _formatDate(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
@@ -264,7 +270,9 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
       if (e != null) _endDate = e;
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('রেকর্ডের তথ্য আবেদনপত্রে লোড করা হয়েছে।')),
+      SnackBar(
+        content: Text('${record.teacherName}-এর তথ্য ফর্মে লোড করা হয়েছে।'),
+      ),
     );
   }
 
@@ -383,14 +391,19 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
   }
 
   Future<Uint8List> _buildLeavePdfBytes(
-    List<CasualLeaveRecord> allRecords,
-  ) async {
+    List<CasualLeaveRecord> allRecords, {
+    String? overrideTeacherName,
+    String? overrideDesignation,
+  }) async {
     final doc = pw.Document();
     final schoolName = _schoolNameController.text.trim();
-    final teacherName = _teacherNameController.text.trim().isEmpty
+    final teacherName = (overrideTeacherName ?? _teacherNameController.text)
+            .trim()
+            .isEmpty
         ? 'নাম উল্লেখ নেই'
-        : _teacherNameController.text.trim();
-    final designation = _designationController.text.trim();
+        : (overrideTeacherName ?? _teacherNameController.text).trim();
+    final designation =
+        (overrideDesignation ?? _designationController.text).trim();
     final reason = _reasonController.text.trim();
     final approverTitle = _approverTitleController.text.trim().isEmpty
         ? 'প্রধান শিক্ষক'
@@ -401,8 +414,10 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     final daysBn = _toBn('$_totalDays');
     final todayBn = _formatDate(DateTime.now());
 
+    // শুধু নির্দিষ্ট শিক্ষকের রেকর্ডই আলাদাভাবে ফিল্টার
+    final targetKey = _normalizeTeacherName(teacherName);
     final teacherHistory = allRecords
-        .where((r) => r.teacherName.trim() == teacherName.trim())
+        .where((r) => _normalizeTeacherName(r.teacherName) == targetKey)
         .toList()
         .reversed
         .toList();
@@ -633,19 +648,29 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     return doc.save();
   }
 
-  Future<void> _downloadAndOpenLeavePdf() async {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _downloadAndOpenLeavePdf({
+    String? overrideTeacherName,
+    String? overrideDesignation,
+  }) async {
+    if (overrideTeacherName == null && !_formKey.currentState!.validate()) {
+      return;
+    }
     setState(() => _isGeneratingPdf = true);
     try {
-      final bytes = await _buildLeavePdfBytes(_latestRecords);
+      final bytes = await _buildLeavePdfBytes(
+        _latestRecords,
+        overrideTeacherName: overrideTeacherName,
+        overrideDesignation: overrideDesignation,
+      );
       final dir = Platform.isAndroid
           ? (await getExternalStorageDirectory() ??
               await getApplicationDocumentsDirectory())
           : await getApplicationDocumentsDirectory();
 
-      final cleanName = _teacherNameController.text
-          .trim()
-          .replaceAll(RegExp(r'[^\w\u0980-\u09ff]+'), '_');
+      final targetName =
+          (overrideTeacherName ?? _teacherNameController.text).trim();
+      final cleanName =
+          targetName.replaceAll(RegExp(r'[^\w\u0980-\u09ff]+'), '_');
       final fileName =
           'Casual_Leave_${cleanName.isEmpty ? "Teacher" : cleanName}_${DateTime.now().millisecondsSinceEpoch}.pdf';
       final file = File('${dir.path}/$fileName');
@@ -666,244 +691,167 @@ class _CasualLeaveScreenState extends State<CasualLeaveScreen> {
     }
   }
 
+  // প্রত্যেক শিক্ষকের জন্য সম্পূর্ণ আলাদা আলাদা রেকর্ড বুক কার্ড
   Widget _buildCumulativeRecordSection(List<CasualLeaveRecord> allRecords) {
-    final typedName = _teacherNameController.text.trim();
-    final targetName = typedName.isNotEmpty
-        ? typedName
-        : (allRecords.isNotEmpty ? allRecords.first.teacherName.trim() : '');
-
-    if (targetName.isEmpty) {
+    if (allRecords.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final teacherHistory = allRecords
-        .where((r) => r.teacherName.trim() == targetName)
-        .toList()
-        .reversed
-        .toList();
+    final grouped = <String, List<CasualLeaveRecord>>{};
+    final displayNames = <String, String>{};
 
-    final int previousDays =
-        teacherHistory.fold<int>(0, (sum, r) => sum + r.totalDays);
-    final int currentDays = _totalDays;
-    final int cumulativeDays = previousDays + currentDays;
-    const int annualQuota = 20;
-    final int remainingDays = annualQuota - cumulativeDays;
-
-    final schoolName = _schoolNameController.text.trim();
-    final designation = _designationController.text.trim();
-    final startStr = _formatDate(_startDate);
-    final endStr = _formatDate(_endDate);
-    final reason = _reasonController.text.trim();
-
-    int runningTotal = 0;
-    final rows = <DataRow>[];
-
-    for (int i = 0; i < teacherHistory.length; i++) {
-      final rec = teacherHistory[i];
-      final prev = runningTotal;
-      runningTotal += rec.totalDays;
-      rows.add(
-        DataRow(
-          color: WidgetStateProperty.all(
-            i % 2 == 1 ? const Color(0xFFF0FDFA) : Colors.white,
-          ),
-          cells: [
-            DataCell(Text(_toBn('${i + 1}'))),
-            DataCell(
-              Text('${_toBn(rec.startDateStr)} - ${_toBn(rec.endDateStr)}'),
-            ),
-            DataCell(Text(rec.reason)),
-            DataCell(Text(_toBn('$prev দিন'))),
-            DataCell(Text(_toBn('${rec.totalDays} দিন'))),
-            DataCell(
-              Text(
-                _toBn('$runningTotal দিন'),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-      );
+    for (final rec in allRecords.reversed) {
+      final rawName = rec.teacherName.trim();
+      final key = _normalizeTeacherName(rawName);
+      if (key.isEmpty) continue;
+      displayNames.putIfAbsent(key, () => rawName);
+      grouped.putIfAbsent(key, () => []).add(rec);
     }
 
-    final currentRowTotal = runningTotal + currentDays;
-    rows.add(
-      DataRow(
-        color: WidgetStateProperty.all(const Color(0xFFFEF3C7)),
-        cells: [
-          DataCell(
-            Text(
-              _toBn('${teacherHistory.length + 1}'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          DataCell(
-            Text(
-              '$startStr - $endStr (চলতি)',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          DataCell(
-            Text(
-              reason,
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          DataCell(
-            Text(
-              _toBn('$runningTotal দিন'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          DataCell(
-            Text(
-              _toBn('$currentDays দিন'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          DataCell(
-            Text(
-              _toBn('$currentRowTotal দিন'),
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF064E3B),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    if (grouped.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    const int annualQuota = 20;
+    final schoolName = _schoolNameController.text.trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 18),
         const Text(
-          'ব্যক্তিগত ছুটির খতিয়ান (কিউমুলেটিভ)',
+          'শিক্ষকভিত্তিক আলাদা ছুটির খতিয়ান (কিউমুলেটিভ)',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF0F766E), width: 1.2),
-            borderRadius: BorderRadius.circular(10),
-            color: Colors.white,
-          ),
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isWide = constraints.maxWidth >= 520;
-                  final leftCard = Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      border: Border.all(color: const Color(0xFF0F766E)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'শিক্ষকের ব্যক্তিগত রেকর্ড',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: Color(0xFF042F2E),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text('নাম: $targetName'),
-                        Text('পদবি: $designation'),
-                        Text('প্রতিষ্ঠান: $schoolName'),
-                      ],
-                    ),
-                  );
-                  final rightCard = Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      border: Border.all(color: const Color(0xFF0F766E)),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'নৈমিত্তিক ছুটির সারাংশ (বার্ষিক কোটা: ${_toBn('$annualQuota')} দিন)',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: Color(0xFF064E3B),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '• পূর্ববর্তী ভোগকৃত ছুটি: ${_toBn('$previousDays')} দিন',
-                        ),
-                        Text(
-                          '• বর্তমান আবেদনকৃত ছুটি: ${_toBn('$currentDays')} দিন',
-                        ),
-                        Text(
-                          '• মোট ভোগকৃত ছুটি (কিউমুলেটিভ): ${_toBn('$cumulativeDays')} দিন',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          '• অবশিষ্ট ছুটি: ${_toBn('$remainingDays')} দিন',
-                        ),
-                      ],
-                    ),
-                  );
+        ...grouped.entries.map((entry) {
+          final key = entry.key;
+          final teacherName = displayNames[key] ?? key;
+          final history = entry.value;
 
-                  if (isWide) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: leftCard),
-                        const SizedBox(width: 10),
-                        Expanded(child: rightCard),
-                      ],
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      leftCard,
-                      const SizedBox(height: 8),
-                      rightCard,
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  headingRowColor: WidgetStateProperty.all(
-                    const Color(0xFF0F4C5C),
-                  ),
-                  headingTextStyle: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
-                  ),
-                  border: TableBorder.all(color: const Color(0xFF0F766E)),
-                  columns: const [
-                    DataColumn(label: Text('ক্রমিক')),
-                    DataColumn(label: Text('তারিখ / মেয়াদ')),
-                    DataColumn(label: Text('কারণ')),
-                    DataColumn(label: Text('পূর্বের ছুটি')),
-                    DataColumn(label: Text('বর্তমান ছুটি')),
-                    DataColumn(label: Text('মোট ছুটি')),
-                  ],
-                  rows: rows,
+          final int totalUsed =
+              history.fold<int>(0, (sum, r) => sum + r.totalDays);
+          final int remaining = annualQuota - totalUsed;
+          final designation = history.last.designation;
+
+          int runningTotal = 0;
+          final rows = <DataRow>[];
+
+          for (int i = 0; i < history.length; i++) {
+            final rec = history[i];
+            final prev = runningTotal;
+            runningTotal += rec.totalDays;
+            rows.add(
+              DataRow(
+                color: WidgetStateProperty.all(
+                  i % 2 == 1 ? const Color(0xFFF0FDFA) : Colors.white,
                 ),
+                cells: [
+                  DataCell(Text(_toBn('${i + 1}'))),
+                  DataCell(
+                    Text(
+                      '${_toBn(rec.startDateStr)} - ${_toBn(rec.endDateStr)}',
+                    ),
+                  ),
+                  DataCell(Text(rec.reason)),
+                  DataCell(Text(_toBn('$prev দিন'))),
+                  DataCell(Text(_toBn('${rec.totalDays} দিন'))),
+                  DataCell(
+                    Text(
+                      _toBn('$runningTotal দিন'),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            );
+          }
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFF0F766E), width: 1.2),
+              borderRadius: BorderRadius.circular(10),
+              color: Colors.white,
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'রেকর্ড বুক: $teacherName',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF042F2E),
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _isGeneratingPdf
+                          ? null
+                          : () => _downloadAndOpenLeavePdf(
+                                overrideTeacherName: teacherName,
+                                overrideDesignation: designation,
+                              ),
+                      icon: const Icon(Icons.picture_as_pdf, size: 18),
+                      label: const Text('PDF'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    border: Border.all(color: const Color(0xFF0F766E)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('নাম: $teacherName | পদবি: $designation'),
+                      Text('প্রতিষ্ঠান: $schoolName'),
+                      const SizedBox(height: 4),
+                      Text(
+                        'বার্ষিক কোটা: ${_toBn('$annualQuota')} দিন  •  মোট ভোগকৃত: ${_toBn('$totalUsed')} দিন  •  অবশিষ্ট: ${_toBn('$remaining')} দিন',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
+                    headingRowColor: WidgetStateProperty.all(
+                      const Color(0xFF0F4C5C),
+                    ),
+                    headingTextStyle: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                    ),
+                    border: TableBorder.all(color: const Color(0xFF0F766E)),
+                    columns: const [
+                      DataColumn(label: Text('ক্রমিক')),
+                      DataColumn(label: Text('তারিখ / মেয়াদ')),
+                      DataColumn(label: Text('কারণ')),
+                      DataColumn(label: Text('পূর্বের ছুটি')),
+                      DataColumn(label: Text('বর্তমান ছুটি')),
+                      DataColumn(label: Text('মোট ছুটি')),
+                    ],
+                    rows: rows,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
       ],
     );
   }
