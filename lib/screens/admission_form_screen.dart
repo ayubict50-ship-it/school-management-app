@@ -499,7 +499,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       columnWidths: {
         0: const pw.FixedColumnWidth(badgeW),
         1: const pw.FixedColumnWidth(labelW),
-        2: const pw.FixedColumnWidth(valueW),
+       2: pw.FixedColumnWidth(valueW),
       },
       children: rows,
     );
