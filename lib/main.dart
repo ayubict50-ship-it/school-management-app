@@ -32,6 +32,7 @@ class UniversalSchoolApp extends StatelessWidget {
         useMaterial3: true,
       ),
      home: const AppStartupGate(),
+      );
   }
 }
 
