@@ -12,7 +12,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'screens/admission_form_screen.dart';
 import 'screens/casual_leave_screen.dart';
 import 'screens/login_screen.dart';
-
+import 'app/app_startup_gate.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
@@ -31,21 +31,7 @@ class UniversalSchoolApp extends StatelessWidget {
         primarySwatch: Colors.teal,
         useMaterial3: true,
       ),
-      home: StreamBuilder<User?>(
-        stream: FirebaseAuth.instance.authStateChanges(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
-          }
-          if (snapshot.hasData && snapshot.data != null) {
-            return SchoolHomePage(user: snapshot.data!);
-          }
-          return const LoginScreen();
-        },
-      ),
-    );
+     home: const AppStartupGate(),
   }
 }
 
