@@ -399,7 +399,6 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     );
   }
 
-  // প্রতিটা রো-কে আলাদা রঙ ও ব্যাজ দিয়ে সাজানো টেবিল বিল্ডার
   Future<pw.Table> _buildStyledFormTable({
     required double totalWidth,
     required List<_FormRowSpec> specs,
@@ -500,7 +499,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       columnWidths: {
         0: const pw.FixedColumnWidth(badgeW),
         1: const pw.FixedColumnWidth(labelW),
-        2: pw.FixedColumnWidth(valueW),
+        2: const pw.FixedColumnWidth(valueW),
       },
       children: rows,
     );
@@ -511,8 +510,8 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     const tealSoft = ui.Color(0xFFE6FFFA);
     const indigo = ui.Color(0xFF1D4ED8);
     const indigoSoft = ui.Color(0xFFEFF6FF);
-    const rose = ui.Color(0xFFBE185D);
-    const roseSoft = ui.Color(0xFFFDF2F8);
+    const emerald = ui.Color(0xFF047857);
+    const emeraldSoft = ui.Color(0xFFECFDF5);
     const slate = ui.Color(0xFF0F4C5C);
     const slateSoft = ui.Color(0xFFF1F5F9);
 
@@ -586,31 +585,31 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         softBg: indigoSoft,
       ),
 
-      _FormRowSpec.section('গ. মাতার তথ্য', rose),
+      _FormRowSpec.section('গ. মাতার তথ্য', emerald),
       _FormRowSpec.row(
         label: 'মাতার নাম (বাংলায়)',
         value: _motherCtrl.text.trim(),
-        accentColor: rose,
-        softBg: roseSoft,
+        accentColor: emerald,
+        softBg: emeraldSoft,
       ),
       _FormRowSpec.row(
         label: 'মাতার নাম (ইংরেজিতে)',
         value: _motherEnglishCtrl.text.trim().toUpperCase(),
-        accentColor: rose,
-        softBg: roseSoft,
+        accentColor: emerald,
+        softBg: emeraldSoft,
         boldValue: true,
       ),
       _FormRowSpec.row(
         label: 'মাতার এনআইডি নম্বর',
         value: _toBn(_motherNidCtrl.text.trim()),
-        accentColor: rose,
-        softBg: roseSoft,
+        accentColor: emerald,
+        softBg: emeraldSoft,
       ),
       _FormRowSpec.row(
         label: 'মাতার বিকাশ / নগদ নম্বর',
         value: _toBn(_motherBkashNagadCtrl.text.trim()),
-        accentColor: rose,
-        softBg: roseSoft,
+        accentColor: emerald,
+        softBg: emeraldSoft,
       ),
 
       _FormRowSpec.section('ঘ. যোগাযোগ ও অন্যান্য তথ্য', slate),
