@@ -225,6 +225,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     ui.Color textColor = const ui.Color(0xFF0F172A),
     ui.Color? bgColor,
     ui.Color? borderColor,
+    double borderWidth = 1.0,
     double borderRadius = 4,
     double hPad = 8,
     double vPad = 5,
@@ -273,21 +274,22 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         canvas.drawRect(rect, p);
       }
     }
-    if (borderColor != null) {
+    if (borderColor != null && borderWidth > 0) {
       final p = ui.Paint()
         ..color = borderColor
         ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 1.0;
+        ..strokeWidth = borderWidth;
+      final inset = borderWidth / 2;
       if (borderRadius > 0) {
         canvas.drawRRect(
           ui.RRect.fromRectAndRadius(
-            rect.deflate(0.5),
-            ui.Radius.circular((borderRadius - 0.5).clamp(0.0, 50.0)),
+            rect.deflate(inset),
+            ui.Radius.circular((borderRadius - inset).clamp(0.0, 50.0)),
           ),
           p,
         );
       } else {
-        canvas.drawRect(rect.deflate(0.5), p);
+        canvas.drawRect(rect.deflate(inset), p);
       }
     }
 
@@ -328,12 +330,12 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       fontSize: 8.8,
       isBold: true,
       align: ui.TextAlign.center,
-      textColor: const ui.Color(0xFF0F4C5C),
+      textColor: const ui.Color(0xFF042F2E),
       bgColor: const ui.Color(0xFFF0FDFA),
       borderColor: const ui.Color(0xFF0F766E),
-      borderRadius: 5,
-      vPad: 7,
-      fixedHeight: 40,
+      borderRadius: 6,
+      vPad: 8,
+      fixedHeight: 50,
     );
 
     final verifierDisplay = verifierName.trim().isEmpty
@@ -345,12 +347,12 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       fontSize: 8.6,
       isBold: true,
       align: ui.TextAlign.center,
-      textColor: const ui.Color(0xFF064E3B),
-      bgColor: const ui.Color(0xFFECFDF5),
-      borderColor: const ui.Color(0xFF0F766E),
-      borderRadius: 5,
-      vPad: 5,
-      fixedHeight: 40,
+      textColor: const ui.Color(0xFF78350F),
+      bgColor: const ui.Color(0xFFFFFBEB),
+      borderColor: const ui.Color(0xFFD97706),
+      borderRadius: 6,
+      vPad: 7,
+      fixedHeight: 50,
     );
 
     final sigHead = await _paintFieldBox(
@@ -362,9 +364,9 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       textColor: const ui.Color(0xFF042F2E),
       bgColor: const ui.Color(0xFFF0FDFA),
       borderColor: const ui.Color(0xFF0F766E),
-      borderRadius: 5,
-      vPad: 7,
-      fixedHeight: 40,
+      borderRadius: 6,
+      vPad: 8,
+      fixedHeight: 50,
     );
 
     return pw.Row(
@@ -394,13 +396,14 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       final topStrip = await _paintFieldBox(
         'প্রাথমিক বিদ্যালয় শিক্ষার্থী ভর্তি কার্যক্রম — অফিশিয়াল আবেদন ফর্ম',
         width: w,
-        fontSize: 8.2,
+        fontSize: 8.4,
         isBold: true,
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFFFEF3C7),
         bgColor: const ui.Color(0xFF064E3B),
-        borderRadius: 4,
-        vPad: 3.0,
+        borderColor: const ui.Color(0xFFD97706),
+        borderRadius: 5,
+        vPad: 3.2,
       );
 
       final banner = await _paintFieldBox(
@@ -412,6 +415,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         textColor: const ui.Color(0xFF042F2E),
         bgColor: const ui.Color(0xFFCCFBF1),
         borderColor: const ui.Color(0xFF0F766E),
+        borderWidth: 1.3,
         borderRadius: 6,
         vPad: 5.5,
       );
@@ -437,7 +441,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFF78350F),
         bgColor: const ui.Color(0xFFFEF3C7),
-        borderColor: const ui.Color(0xFFF59E0B),
+        borderColor: const ui.Color(0xFFD97706),
         borderRadius: 5,
         vPad: 4.0,
       );
@@ -512,36 +516,46 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       doc.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(20),
+          margin: const pw.EdgeInsets.all(18),
           build: (context) => pw.Container(
             decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
-              borderRadius: pw.BorderRadius.circular(8),
+              border: pw.Border.all(color: PdfColors.teal900, width: 1.8),
+              borderRadius: pw.BorderRadius.circular(10),
+              color: PdfColors.white,
             ),
             padding: const pw.EdgeInsets.all(10),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [
-                topStrip,
-                pw.SizedBox(height: 4),
-                banner,
-                pw.SizedBox(height: 3.5),
-                subHeader,
-                pw.SizedBox(height: 4.5),
-                title,
-                pw.SizedBox(height: 6),
-                pw.Table(
-                  border:
-                      pw.TableBorder.all(color: PdfColors.teal700, width: 0.7),
-                  columnWidths: {
-                    0: const pw.FixedColumnWidth(labelW),
-                    1: const pw.FixedColumnWidth(valueW),
-                  },
-                  children: tableRows,
-                ),
-                pw.Spacer(),
-                signatureRow,
-              ],
+            child: pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.amber700, width: 0.7),
+                borderRadius: pw.BorderRadius.circular(7),
+              ),
+              padding: const pw.EdgeInsets.all(8),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  topStrip,
+                  pw.SizedBox(height: 4),
+                  banner,
+                  pw.SizedBox(height: 3.5),
+                  subHeader,
+                  pw.SizedBox(height: 4.5),
+                  title,
+                  pw.SizedBox(height: 6),
+                  pw.Table(
+                    border: pw.TableBorder.all(
+                      color: PdfColors.teal700,
+                      width: 0.7,
+                    ),
+                    columnWidths: {
+                      0: const pw.FixedColumnWidth(labelW),
+                      1: const pw.FixedColumnWidth(valueW),
+                    },
+                    children: tableRows,
+                  ),
+                  pw.Spacer(),
+                  signatureRow,
+                ],
+              ),
             ),
           ),
         ),
@@ -585,13 +599,14 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       final topStrip = await _paintFieldBox(
         'প্রাথমিক বিদ্যালয় শিক্ষার্থী ভর্তি কার্যক্রম — অফিশিয়াল আবেদন ফর্ম',
         width: w,
-        fontSize: 8.2,
+        fontSize: 8.4,
         isBold: true,
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFFFEF3C7),
         bgColor: const ui.Color(0xFF064E3B),
-        borderRadius: 4,
-        vPad: 3.0,
+        borderColor: const ui.Color(0xFFD97706),
+        borderRadius: 5,
+        vPad: 3.2,
       );
 
       final schoolTitle = await _paintFieldBox(
@@ -603,6 +618,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         textColor: const ui.Color(0xFF042F2E),
         bgColor: const ui.Color(0xFFCCFBF1),
         borderColor: const ui.Color(0xFF0F766E),
+        borderWidth: 1.3,
         borderRadius: 6,
         vPad: 5.0,
       );
@@ -628,7 +644,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         align: ui.TextAlign.center,
         textColor: const ui.Color(0xFF78350F),
         bgColor: const ui.Color(0xFFFEF3C7),
-        borderColor: const ui.Color(0xFFF59E0B),
+        borderColor: const ui.Color(0xFFD97706),
         borderRadius: 5,
         vPad: 4.0,
       );
@@ -725,42 +741,52 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       doc.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(20),
+          margin: const pw.EdgeInsets.all(18),
           build: (context) => pw.Container(
             decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: PdfColors.teal800, width: 1.6),
-              borderRadius: pw.BorderRadius.circular(8),
+              border: pw.Border.all(color: PdfColors.teal900, width: 1.8),
+              borderRadius: pw.BorderRadius.circular(10),
+              color: PdfColors.white,
             ),
             padding: const pw.EdgeInsets.all(10),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [
-                topStrip,
-                pw.SizedBox(height: 3.5),
-                schoolTitle,
-                pw.SizedBox(height: 3.5),
-                locationAndEstBox,
-                pw.SizedBox(height: 4.5),
-                title,
-                pw.SizedBox(height: 6),
-                pw.Row(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [noteBox, photoBox],
-                ),
-                pw.SizedBox(height: 6),
-                pw.Table(
-                  border:
-                      pw.TableBorder.all(color: PdfColors.teal700, width: 0.75),
-                  columnWidths: {
-                    0: const pw.FixedColumnWidth(labelW),
-                    1: const pw.FixedColumnWidth(valueW),
-                  },
-                  children: tableRows,
-                ),
-                pw.Spacer(),
-                signatureRow,
-              ],
+            child: pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: PdfColors.amber700, width: 0.7),
+                borderRadius: pw.BorderRadius.circular(7),
+              ),
+              padding: const pw.EdgeInsets.all(8),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  topStrip,
+                  pw.SizedBox(height: 3.5),
+                  schoolTitle,
+                  pw.SizedBox(height: 3.5),
+                  locationAndEstBox,
+                  pw.SizedBox(height: 4.5),
+                  title,
+                  pw.SizedBox(height: 6),
+                  pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [noteBox, photoBox],
+                  ),
+                  pw.SizedBox(height: 6),
+                  pw.Table(
+                    border: pw.TableBorder.all(
+                      color: PdfColors.teal700,
+                      width: 0.75,
+                    ),
+                    columnWidths: {
+                      0: const pw.FixedColumnWidth(labelW),
+                      1: const pw.FixedColumnWidth(valueW),
+                    },
+                    children: tableRows,
+                  ),
+                  pw.Spacer(),
+                  signatureRow,
+                ],
+              ),
             ),
           ),
         ),
@@ -898,7 +924,6 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
               ),
             ),
             const SizedBox(height: 12),
-
             _sectionCard(
               title: 'শিক্ষার্থীর তথ্য',
               icon: Icons.child_care,
@@ -979,7 +1004,6 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                 ),
               ],
             ),
-
             _sectionCard(
               title: 'পিতা ও মাতার তথ্য',
               icon: Icons.family_restroom,
@@ -1064,7 +1088,6 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                 ),
               ],
             ),
-
             _sectionCard(
               title: 'অন্যান্য ও যাচাইকারী তথ্য',
               icon: Icons.verified_user,
@@ -1118,7 +1141,6 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                 ),
               ],
             ),
-
             const SizedBox(height: 6),
             SizedBox(
               height: 48,
