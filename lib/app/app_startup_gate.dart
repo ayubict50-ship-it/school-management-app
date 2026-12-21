@@ -19,7 +19,7 @@ class _AppStartupGateState extends State<AppStartupGate> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(milliseconds: 900), () {
+    _timer = Timer(const Duration(milliseconds: 2000), () {
       if (mounted) {
         setState(() => _minSplashDone = true);
       }
