@@ -340,6 +340,21 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
     );
   }
 
+  Future<pw.Widget> _buildAttachmentBox(double totalWidth) async {
+    return _paintFieldBox(
+      'সংযুক্তি (প্রয়োজনীয় কাগজপত্র):  ১. শিক্ষার্থীর অনলাইন জন্ম নিবন্ধন সনদের ফটোকপি   ২. পিতা ও মাতার এনআইডি (NID)-এর ফটোকপি   ৩. পূর্ববর্তী বিদ্যালয়ের ছাড়পত্র / প্রত্যয়নপত্র (প্রযোজ্য ক্ষেত্রে)।',
+      width: totalWidth,
+      fontSize: 7.9,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F4C5C),
+      bgColor: const ui.Color(0xFFF0FDFA),
+      borderColor: const ui.Color(0xFF2DD4BF),
+      borderRadius: 5,
+      hPad: 8,
+      vPad: 4.5,
+    );
+  }
+
   Future<pw.Widget> _buildSignatureRow({
     required double totalWidth,
     required String verifierName,
@@ -438,12 +453,10 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       final serialBn = _toBn(dataIndex.toString().padLeft(2, '0'));
       final isClassHighlight = spec.isHighlight;
 
-      final badgeBg = isClassHighlight
-          ? const ui.Color(0xFFD97706)
-          : spec.accentColor;
-      final labelBg = isClassHighlight
-          ? const ui.Color(0xFFFEF3C7)
-          : spec.softBg;
+      final badgeBg =
+          isClassHighlight ? const ui.Color(0xFFD97706) : spec.accentColor;
+      final labelBg =
+          isClassHighlight ? const ui.Color(0xFFFEF3C7) : spec.softBg;
       final valueBg = isClassHighlight
           ? const ui.Color(0xFFFFFBEB)
           : (dataIndex % 2 == 0
@@ -499,7 +512,7 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
       columnWidths: {
         0: const pw.FixedColumnWidth(badgeW),
         1: const pw.FixedColumnWidth(labelW),
-       2: pw.FixedColumnWidth(valueW),
+        2: pw.FixedColumnWidth(valueW),
       },
       children: rows,
     );
@@ -563,7 +576,6 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
           accentColor: teal,
           softBg: tealSoft,
         ),
-
       _FormRowSpec.section('খ. পিতার তথ্য', indigo),
       _FormRowSpec.row(
         label: 'পিতার নাম (বাংলায়)',
@@ -584,7 +596,6 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         accentColor: indigo,
         softBg: indigoSoft,
       ),
-
       _FormRowSpec.section('গ. মাতার তথ্য', emerald),
       _FormRowSpec.row(
         label: 'মাতার নাম (বাংলায়)',
@@ -611,7 +622,6 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         accentColor: emerald,
         softBg: emeraldSoft,
       ),
-
       _FormRowSpec.section('ঘ. যোগাযোগ ও অন্যান্য তথ্য', slate),
       _FormRowSpec.row(
         label: 'অভিভাবকের মোবাইল নম্বর',
@@ -715,6 +725,8 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         isBlankForm: false,
       );
 
+      final attachmentBox = await _buildAttachmentBox(w);
+
       final signatureRow = await _buildSignatureRow(
         totalWidth: w,
         verifierName: _verifierTeacherCtrl.text,
@@ -749,6 +761,8 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                   title,
                   pw.SizedBox(height: 6),
                   table,
+                  pw.SizedBox(height: 6),
+                  attachmentBox,
                   pw.Spacer(),
                   signatureRow,
                 ],
@@ -876,6 +890,8 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
         isBlankForm: true,
       );
 
+      final attachmentBox = await _buildAttachmentBox(w);
+
       final signatureRow = await _buildSignatureRow(
         totalWidth: w,
         verifierName: _verifierTeacherCtrl.text,
@@ -916,6 +932,8 @@ class _AdmissionFormScreenState extends State<AdmissionFormScreen> {
                   ),
                   pw.SizedBox(height: 5),
                   table,
+                  pw.SizedBox(height: 5),
+                  attachmentBox,
                   pw.Spacer(),
                   signatureRow,
                 ],
