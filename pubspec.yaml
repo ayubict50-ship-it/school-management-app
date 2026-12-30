@@ -29,6 +29,7 @@ flutter:
   assets:
     - assets/fonts/NikoshBAN.ttf
     - assets/icon/app_icon.jpeg
+    - assets/images/school_logo.png
 
 flutter_launcher_icons:
   android: true
@@ -36,3 +37,5 @@ flutter_launcher_icons:
   image_path: "assets/icon/app_icon.jpeg"
   adaptive_icon_background: "#0F4C5C"
   adaptive_icon_foreground: "assets/icon/app_icon.jpeg"
+
+
