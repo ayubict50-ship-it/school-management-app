@@ -12,6 +12,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'screens/admission_form_screen.dart';
 import 'screens/casual_leave_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/testimonial_form_screen.dart';
 import 'app/app_startup_gate.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -342,6 +343,21 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
       context,
       MaterialPageRoute(
         builder: (_) => const CasualLeaveScreen(),
+      ),
+    );
+  }
+
+  void _openTestimonialScreen() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TestimonialFormScreen(
+          defaultSchoolName: _schoolName.trim().isEmpty
+              ? 'জামালপুর নগরপাড়া সরকারি প্রাথমিক বিদ্যালয়'
+              : _schoolName.trim(),
+          defaultClassName: _selectedClass,
+          students: _latestStudents,
+        ),
       ),
     );
   }
@@ -1806,6 +1822,28 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
                       : 'শিক্ষার্থী তালিকা ডাউনলোড (PDF)',
                   style: const TextStyle(
                       fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.teal.shade800,
+                  side: BorderSide(color: Colors.teal.shade700, width: 1.4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                onPressed: _openTestimonialScreen,
+                icon: const Icon(Icons.workspace_premium_outlined),
+                label: const Text(
+                  'প্রত্যয়ন পত্র তৈরি',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
