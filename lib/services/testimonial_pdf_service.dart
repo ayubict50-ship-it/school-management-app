@@ -11,10 +11,11 @@ import '../models/testimonial_record.dart';
 
 class TestimonialPdfService {
   static const String _logoPath = 'assets/images/school_logo.png';
+  static const String _govLogoPath = 'assets/images/gov.png';
 
-  static Future<Uint8List> _loadLogoBytes() async {
+  static Future<Uint8List> _loadAssetBytes(String path) async {
     try {
-      final data = await rootBundle.load(_logoPath);
+      final data = await rootBundle.load(path);
       return data.buffer.asUint8List();
     } catch (_) {
       return Uint8List(0);
@@ -144,26 +145,27 @@ class TestimonialPdfService {
 
   static Future<Uint8List> buildPdfBytes(TestimonialRecord record) async {
     final doc = pw.Document();
-    final logoBytes = await _loadLogoBytes();
+    final logoBytes = await _loadAssetBytes(_logoPath);
+    final govLogoBytes = await _loadAssetBytes(_govLogoPath);
 
     const double innerW = 790.0;
 
     final govHeader = await _paintBoxText(
-      'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার\nপ্রাথমিক ও গণশিক্ষা মন্ত্রণালয়\nপ্রাথমিক শিক্ষা অধিদপ্তর',
+      'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার - প্রাথমিক শিক্ষা অধিদপ্তর',
       width: 390,
-      fontSize: 15.5,
+      fontSize: 15.0,
       isBold: true,
       align: ui.TextAlign.center,
       textColor: const ui.Color(0xFF1E293B),
-      lineHeight: 1.25,
-      vPad: 2,
+      lineHeight: 1.3,
+      vPad: 8,
     );
 
     const scoreRows = [
       ('নম্বর', 'শিখনের অর্জিতমাত্রা'),
       ('০-৩৯', 'সহায়তা প্রয়োজন'),
       ('৪০-৫৯', 'সন্তোষজনক'),
-      ('৬০-৭৯', ' উত্তম'),
+      ('৬০-৭৯', 'উত্তম'),
       ('৮০-১০০', 'অতি উত্তম'),
     ];
     final tableWidgets = <pw.TableRow>[];
@@ -416,7 +418,35 @@ class TestimonialPdfService {
                           : pw.Center(child: pw.Text('LOGO')),
                     ),
                   ),
-                  pw.SizedBox(width: 12),
+                  pw.SizedBox(width: 8),
+                  pw.Container(
+                    width: 74,
+                    height: 74,
+                    decoration: pw.BoxDecoration(
+                      shape: pw.BoxShape.circle,
+                      border: pw.Border.all(
+                        color: PdfColor.fromHex('#0F172A'),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: pw.ClipOval(
+                      child: govLogoBytes.isNotEmpty
+                          ? pw.Image(
+                              pw.MemoryImage(govLogoBytes),
+                              fit: pw.BoxFit.cover,
+                            )
+                          : pw.Center(
+                              child: pw.Text(
+                                'GOV',
+                                style: pw.TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: pw.FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                  pw.SizedBox(width: 10),
                   pw.Expanded(child: govHeader),
                   pw.SizedBox(width: 10),
                   pw.Table(
