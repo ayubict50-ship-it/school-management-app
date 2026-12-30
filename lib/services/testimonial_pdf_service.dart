@@ -383,7 +383,7 @@ class TestimonialPdfService {
         build: (_) => pw.Container(
           decoration: pw.BoxDecoration(
             border: pw.Border.all(color: PdfColor.fromHex('#0B2545'), width: 4),
-            borderRadius: pw.Border.circular(10),
+            borderRadius: pw.BorderRadius.circular(10),
           ),
           padding: const pw.EdgeInsets.all(5),
           child: pw.Container(
@@ -392,7 +392,7 @@ class TestimonialPdfService {
                 color: PdfColor.fromHex('#D4AF37'),
                 width: 2.2,
               ),
-              borderRadius: pw.Border.circular(7),
+              borderRadius: pw.BorderRadius.circular(7),
             ),
             padding: const pw.EdgeInsets.all(10),
             child: pw.Stack(
@@ -497,7 +497,7 @@ class TestimonialPdfService {
                                   color: PdfColor.fromHex('#0B2545'),
                                   width: 1.4,
                                 ),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: pw.BorderRadius.circular(8),
                               ),
                               child: pw.Column(
                                 children: [
