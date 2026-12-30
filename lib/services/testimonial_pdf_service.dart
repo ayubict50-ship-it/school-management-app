@@ -24,23 +24,23 @@ class TestimonialPdfService {
   static Future<pw.Widget> _paintBoxText(
     String text, {
     required double width,
-    double fontSize = 11.0,
+    double fontSize = 11.5,
     bool isBold = false,
-    ui.TextAlign align = ui.TextAlign.center,
+    ui.TextAlign align = ui.TextAlign.left,
     ui.Color textColor = const ui.Color(0xFF0F172A),
     ui.Color? bgColor,
-    ui.Color? gradientEndColor,
     ui.Color? borderColor,
     double borderWidth = 1.0,
     double borderRadius = 0,
-    double hPad = 10,
-    double vPad = 6,
+    double hPad = 8,
+    double vPad = 4,
     double? fixedHeight,
-    double lineHeight = 1.38,
+    double lineHeight = 1.35,
     double scale = 4.0,
+    bool drawBottomLine = false,
   }) async {
     final safeText = text.trim().isEmpty ? ' ' : text;
-    final double innerWidth = (width - (hPad * 2)).clamp(12.0, 3600.0);
+    final double innerWidth = (width - (hPad * 2)).clamp(12.0, 3800.0);
 
     final paragraphStyle = ui.ParagraphStyle(
       textAlign: align,
@@ -74,17 +74,9 @@ class TestimonialPdfService {
     final rect = ui.Rect.fromLTWH(0, 0, width, totalHeight);
 
     if (bgColor != null) {
-      final fillPaint = ui.Paint()..style = ui.PaintingStyle.fill;
-      if (gradientEndColor != null) {
-        fillPaint.shader = ui.Gradient.linear(
-          const ui.Offset(0, 0),
-          ui.Offset(width, totalHeight),
-          [bgColor, gradientEndColor],
-        );
-      } else {
-        fillPaint.color = bgColor;
-      }
-
+      final fillPaint = ui.Paint()
+        ..color = bgColor
+        ..style = ui.PaintingStyle.fill;
       if (borderRadius > 0) {
         canvas.drawRRect(
           ui.RRect.fromRectAndRadius(rect, ui.Radius.circular(borderRadius)),
@@ -120,6 +112,17 @@ class TestimonialPdfService {
 
     canvas.drawParagraph(paragraph, ui.Offset(hPad, dy));
 
+    if (drawBottomLine) {
+      final linePaint = ui.Paint()
+        ..color = const ui.Color(0xFF1E293B)
+        ..strokeWidth = 1.0;
+      canvas.drawLine(
+        ui.Offset(hPad, totalHeight - 2),
+        ui.Offset(width - hPad, totalHeight - 2),
+        linePaint,
+      );
+    }
+
     final picture = recorder.endRecording();
     final int imgW = (width * scale).ceil().clamp(1, 5600);
     final int imgH = (totalHeight * scale).ceil().clamp(1, 5600);
@@ -143,396 +146,327 @@ class TestimonialPdfService {
     final doc = pw.Document();
     final logoBytes = await _loadLogoBytes();
 
-    const double innerW = 794.0;
+    const double innerW = 790.0;
 
-    final govTopBar = await _paintBoxText(
-      'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার  •  প্রাথমিক শিক্ষা সনদ',
-      width: innerW,
-      fontSize: 10.5,
+    final govHeader = await _paintBoxText(
+      'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার\nপ্রাথমিক ও গণশিক্ষা মন্ত্রণালয়\nপ্রাথমিক শিক্ষা অধিদপ্তর',
+      width: 390,
+      fontSize: 15.5,
       isBold: true,
-      textColor: const ui.Color(0xFFFEF3C7),
-      bgColor: const ui.Color(0xFF0B2545),
-      gradientEndColor: const ui.Color(0xFF134074),
-      borderColor: const ui.Color(0xFFD4AF37),
-      borderWidth: 1.2,
-      borderRadius: 4,
-      vPad: 4.5,
-    );
-
-    final schoolTitle = await _paintBoxText(
-      record.schoolName,
-      width: innerW - 220,
-      fontSize: 23,
-      isBold: true,
-      textColor: const ui.Color(0xFF0B2545),
-      vPad: 3,
-      hPad: 6,
-      lineHeight: 1.2,
-    );
-
-    final schoolMeta = await _paintBoxText(
-      'উপজেলা: ${record.upazila}  |  জেলা: ${record.district}',
-      width: innerW - 220,
-      fontSize: 12,
-      isBold: true,
-      textColor: const ui.Color(0xFF7C2D12),
-      vPad: 2,
-      hPad: 6,
-    );
-
-    final certBadge = await _paintBoxText(
-      '✦  প্রত্যয়ন পত্র  ✦',
-      width: 310,
-      fontSize: 20,
-      isBold: true,
-      textColor: const ui.Color(0xFFFEF9C3),
-      bgColor: const ui.Color(0xFF0F4C5C),
-      gradientEndColor: const ui.Color(0xFF0B2545),
-      borderColor: const ui.Color(0xFFD4AF37),
-      borderWidth: 2.0,
-      borderRadius: 24,
-      vPad: 5,
-    );
-
-    final serialBox = await _paintBoxText(
-      'স্মারক / ক্রমিক নং: ${record.serialNo}',
-      width: 245,
-      fontSize: 10.5,
-      isBold: true,
-      align: ui.TextAlign.left,
-      textColor: const ui.Color(0xFF0F172A),
-      bgColor: const ui.Color(0xFFFEFCE8),
-      borderColor: const ui.Color(0xFFB45309),
-      borderRadius: 4,
-      vPad: 4,
-    );
-
-    final yearBox = await _paintBoxText(
-      'শিক্ষাবর্ষ: ${record.academicYear}  |  শ্রেণি: ${record.className}',
-      width: 295,
-      fontSize: 10.5,
-      isBold: true,
-      textColor: const ui.Color(0xFF0B2545),
-      bgColor: const ui.Color(0xFFF0F9FF),
-      borderColor: const ui.Color(0xFF0F4C5C),
-      borderRadius: 4,
-      vPad: 4,
-    );
-
-    final dateBox = await _paintBoxText(
-      'তারিখ: ${record.issueDate}',
-      width: 225,
-      fontSize: 10.5,
-      isBold: true,
-      align: ui.TextAlign.right,
-      textColor: const ui.Color(0xFF0F172A),
-      bgColor: const ui.Color(0xFFFEFCE8),
-      borderColor: const ui.Color(0xFFB45309),
-      borderRadius: 4,
-      vPad: 4,
-    );
-
-    final dobWordsText = record.dateOfBirthWords.trim().isEmpty
-        ? ''
-        : ' (${record.dateOfBirthWords.trim()})';
-
-    final citationText =
-        'এই মর্মে প্রত্যয়ন করা যাচ্ছে যে, "${record.studentName}" '
-        '(রোল নং: ${record.roll}), পিতা: ${record.fatherName} এবং মাতা: '
-        '${record.motherName}, জন্ম তারিখ: ${record.dateOfBirthDigits}$dobWordsText, '
-        'অত্র বিদ্যালয়ের ${record.className} শ্রেণির একজন নিয়মিত শিক্ষার্থী ছিলেন। '
-        '${record.academicYear} শিক্ষাবর্ষে অধ্যয়নকালে তাঁর চরিত্র, শৃঙ্খলা, '
-        'নিয়মিত উপস্থিতি ও সামগ্রিক অবস্থানগত মান ছিল "${record.attainmentLevel}"।\n'
-        'আমি তাঁর সর্বাঙ্গীণ সুস্বাস্থ্য, উজ্জ্বল ভবিষ্যৎ ও উত্তরোত্তর সাফল্য কামনা করি।';
-
-    final citationPanel = await _paintBoxText(
-      citationText,
-      width: 580,
-      fontSize: 15.0,
-      isBold: false,
-      align: ui.TextAlign.left,
+      align: ui.TextAlign.center,
       textColor: const ui.Color(0xFF1E293B),
-      bgColor: const ui.Color(0xFFFFFEF9),
-      borderColor: const ui.Color(0xFFD4AF37),
-      borderWidth: 1.4,
-      borderRadius: 8,
-      hPad: 18,
-      vPad: 16,
-      lineHeight: 1.62,
-      scale: 4.2,
+      lineHeight: 1.25,
+      vPad: 2,
     );
 
-    final evalHeader = await _paintBoxText(
-      'মূল্যায়ন',
-      width: 180,
-      fontSize: 10.5,
-      isBold: true,
-      textColor: const ui.Color(0xFFFEF9C3),
-      bgColor: const ui.Color(0xFF0B2545),
-      borderRadius: 4,
-      vPad: 3.5,
-    );
-
-    const allLevels = [
-      'অতি উত্তম',
-      'উত্তম',
-      'সন্তোষজনক',
-      'সহায়তা প্রয়োজন',
+    const scoreRows = [
+      ('নম্বর', 'শিখনের অর্জিতমাত্রা'),
+      ('০-৩৯', 'সহায়তা প্রয়োজন'),
+      ('৪০-৫৯', 'সন্তোষজনক'),
+      ('৬০-৭৯', ' উত্তম'),
+      ('৮০-১০০', 'অতি উত্তম'),
     ];
-    final evalItems = <pw.Widget>[];
-    for (final lvl in allLevels) {
-      final isSelected = record.attainmentLevel == lvl;
-      evalItems.add(
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 3.5),
-          child: await _paintBoxText(
-            isSelected ? '★ $lvl' : '◇ $lvl',
-            width: 180,
-            fontSize: 9.5,
-            isBold: isSelected,
-            align: ui.TextAlign.left,
-            textColor: isSelected
-                ? const ui.Color(0xFF064E3B)
-                : const ui.Color(0xFF334155),
-            bgColor: isSelected
-                ? const ui.Color(0xFFDCFCE7)
-                : const ui.Color(0xFFF8FAFC),
-            borderColor: isSelected
-                ? const ui.Color(0xFF047857)
-                : const ui.Color(0xFFCBD5E1),
-            borderWidth: isSelected ? 1.3 : 0.8,
-            borderRadius: 4,
-            hPad: 6,
-            vPad: 2.5,
-            lineHeight: 1.2,
-          ),
+    final tableWidgets = <pw.TableRow>[];
+    for (int i = 0; i < scoreRows.length; i++) {
+      final isHeader = i == 0;
+      final isMatch = !isHeader &&
+          record.attainmentLevel.trim() == scoreRows[i].$2.trim();
+      tableWidgets.add(
+        pw.TableRow(
+          children: [
+            await _paintBoxText(
+              scoreRows[i].$1,
+              width: 78,
+              fontSize: isHeader ? 10.5 : 10.0,
+              isBold: true,
+              align: ui.TextAlign.center,
+              textColor: const ui.Color(0xFF0F172A),
+              bgColor: isMatch
+                  ? const ui.Color(0xFFFEF08A)
+                  : (isHeader
+                      ? const ui.Color(0xFFE2E8F0)
+                      : const ui.Color(0xFFFFFDF5)),
+              vPad: 3,
+              hPad: 4,
+              lineHeight: 1.15,
+            ),
+            await _paintBoxText(
+              scoreRows[i].$2,
+              width: 138,
+              fontSize: isHeader ? 10.5 : 10.0,
+              isBold: isHeader || isMatch,
+              align: ui.TextAlign.center,
+              textColor: const ui.Color(0xFF0F172A),
+              bgColor: isMatch
+                  ? const ui.Color(0xFFFEF08A)
+                  : (isHeader
+                      ? const ui.Color(0xFFE2E8F0)
+                      : const ui.Color(0xFFFFFDF5)),
+              vPad: 3,
+              hPad: 4,
+              lineHeight: 1.15,
+            ),
+          ],
         ),
       );
     }
 
-    final evalNote = await _paintBoxText(
-      'মান: ${record.attainmentLevel}',
-      width: 180,
-      fontSize: 9.2,
-      isBold: true,
-      textColor: const ui.Color(0xFF78350F),
-      bgColor: const ui.Color(0xFFFEF3C7),
-      borderRadius: 4,
-      hPad: 6,
-      vPad: 2.5,
-      lineHeight: 1.2,
-    );
-
-    final leftSignLabel = record.showSealAndSignature
-        ? 'শ্রেণি শিক্ষকের স্বাক্ষর, সিল ও সই\n${record.classTeacherName}'
-            '${record.classTeacherPhone.isEmpty ? '' : '\nমোবাইল: ${record.classTeacherPhone}'}'
-        : '\n....................................................\nশ্রেণি শিক্ষকের স্বাক্ষর, সিল ও সই';
-
-    final rightSignLabel = record.showSealAndSignature
-        ? 'প্রধান শিক্ষকের স্বাক্ষর, সিল ও সই\n${record.headTeacherName}'
-            '${record.headTeacherPhone.isEmpty ? '' : '\nমোবাইল: ${record.headTeacherPhone}'}'
-        : '\n....................................................\nপ্রধান শিক্ষকের স্বাক্ষর, সিল ও সই';
-
-    final leftSign = await _paintBoxText(
-      leftSignLabel,
-      width: 315,
-      fontSize: 11,
+    final serialLine = await _paintBoxText(
+      'সিরিয়াল নং- ${record.serialNo}',
+      width: 260,
+      fontSize: 13,
       isBold: true,
       textColor: const ui.Color(0xFF0F172A),
-      bgColor: const ui.Color(0xFFF8FAFC),
-      borderColor: const ui.Color(0xFF0F4C5C),
-      borderRadius: 6,
-      fixedHeight: 82,
-      vPad: 6,
+      vPad: 2,
+      hPad: 2,
     );
 
-    final sealBadge = await _paintBoxText(
-      'অফিসিয়াল\nসিলমোহর',
-      width: 96,
-      fontSize: 10,
+    final schoolLine = await _paintBoxText(
+      'বিদ্যালয়ের নাম:  ${record.schoolName}',
+      width: innerW,
+      fontSize: 15,
       isBold: true,
-      textColor: const ui.Color(0xFF78350F),
-      bgColor: const ui.Color(0xFFFFFBEB),
-      borderColor: const ui.Color(0xFFD4AF37),
-      borderWidth: 1.5,
-      borderRadius: 48,
-      fixedHeight: 64,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 4,
+      hPad: 2,
+      drawBottomLine: true,
+    );
+
+    final upazilaDistrictLine = await _paintBoxText(
+      'উপজেলা: ${record.upazila}          জেলা: ${record.district}।',
+      width: 520,
+      fontSize: 13.5,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 3,
+      hPad: 2,
+    );
+
+    final titleBox = await _paintBoxText(
+      'প্রত্যয়ন পত্র',
+      width: 230,
+      fontSize: 22,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF0F172A),
+      bgColor: const ui.Color(0xFFFFFDF5),
+      borderColor: const ui.Color(0xFF0F172A),
+      borderWidth: 2.0,
+      borderRadius: 12,
       vPad: 4,
     );
 
-    final rightSign = await _paintBoxText(
-      rightSignLabel,
-      width: 315,
-      fontSize: 11,
+    final dateLine = await _paintBoxText(
+      'তারিখ: ${record.issueDate}',
+      width: 250,
+      fontSize: 14,
       isBold: true,
-      textColor: const ui.Color(0xFF0B2545),
-      bgColor: const ui.Color(0xFFFEFCE8),
-      borderColor: const ui.Color(0xFFD4AF37),
-      borderRadius: 6,
-      fixedHeight: 82,
-      vPad: 6,
+      align: ui.TextAlign.right,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 3,
+      hPad: 2,
+      drawBottomLine: true,
     );
 
-    final footerNote = await _paintBoxText(
-      'ডিজিটাল সনদ জেনারেটর  •  ${record.schoolName}, ${record.upazila}, ${record.district}',
+    final nameLine = await _paintBoxText(
+      'প্রত্যয়ন করা যাচ্ছে যে:  ${record.studentName}',
       width: innerW,
-      fontSize: 9.5,
+      fontSize: 15,
       isBold: true,
-      textColor: const ui.Color(0xFF475569),
-      vPad: 2,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 5,
+      hPad: 2,
+      drawBottomLine: true,
+    );
+
+    final parentsLine = await _paintBoxText(
+      'পিতা: ${record.fatherName}          মাতা: ${record.motherName}',
+      width: innerW,
+      fontSize: 14.5,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 5,
+      hPad: 2,
+      drawBottomLine: true,
+    );
+
+    final dobWordsPart = record.dateOfBirthWords.trim().isEmpty
+        ? ''
+        : ' (কথায়) ${record.dateOfBirthWords.trim()}';
+
+    final dobLine = await _paintBoxText(
+      'জন্ম তারিখ: ${record.dateOfBirthDigits} খ্রি.$dobWordsPart',
+      width: innerW,
+      fontSize: 14.5,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 5,
+      hPad: 2,
+      drawBottomLine: true,
+    );
+
+    final classLine = await _paintBoxText(
+      'রোল: ${record.roll}   সে এই বিদ্যালয়ে ${record.academicYear} ইং শিক্ষাবর্ষে ${record.className} শ্রেণিতে অধ্যয়ন করেছে। তার ${record.className} শ্রেণির',
+      width: innerW,
+      fontSize: 14.5,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 5,
+      hPad: 2,
+      drawBottomLine: true,
+    );
+
+    final evalLine = await _paintBoxText(
+      'প্রান্তিক মূল্যায়ন ${record.academicYear} এ অবস্থানগত মান:  ${record.attainmentLevel}',
+      width: innerW,
+      fontSize: 14.5,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 5,
+      hPad: 2,
+      drawBottomLine: true,
+    );
+
+    final wishLine = await _paintBoxText(
+      'আমি তার উজ্জ্বল ভবিষ্যৎ ও সর্বাঙ্গীন মঙ্গল কামনা করছি।',
+      width: innerW,
+      fontSize: 14.5,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 4,
+      hPad: 2,
+    );
+
+    final leftSign = await _paintBoxText(
+      'স্বাক্ষর: ${record.showSealAndSignature ? '____________' : '...............'}\n'
+      'শ্রেণি শিক্ষকের নাম: ${record.classTeacherName.isEmpty ? '..........................' : record.classTeacherName}\n'
+      'মোবাইল: ${record.classTeacherPhone.isEmpty ? '..........................' : record.classTeacherPhone}',
+      width: 280,
+      fontSize: 13,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 4,
+      hPad: 2,
+      lineHeight: 1.45,
+    );
+
+    final rightSign = await _paintBoxText(
+      'স্বাক্ষর: ${record.showSealAndSignature ? '____________' : '...............'}\n'
+      'প্রধান শিক্ষকের নাম: ${record.headTeacherName.isEmpty ? '..........................' : record.headTeacherName}\n'
+      'মোবাইল: ${record.headTeacherPhone.isEmpty ? '..........................' : record.headTeacherPhone}',
+      width: 290,
+      fontSize: 13,
+      isBold: true,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 4,
+      hPad: 2,
+      lineHeight: 1.45,
+    );
+
+    final sealCircle = await _paintBoxText(
+      'Estd-1989\nসিল',
+      width: 112,
+      fontSize: 11.5,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF0F172A),
+      bgColor: const ui.Color(0xFFFFFDF5),
+      borderColor: const ui.Color(0xFF0F172A),
+      borderWidth: 2.0,
+      borderRadius: 56,
+      fixedHeight: 82,
+      vPad: 4,
     );
 
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(12),
+        margin: const pw.EdgeInsets.all(10),
         build: (_) => pw.Container(
           decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: PdfColor.fromHex('#0B2545'), width: 4),
-            borderRadius: pw.BorderRadius.circular(10),
-          ),
-          padding: const pw.EdgeInsets.all(5),
-          child: pw.Container(
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(
-                color: PdfColor.fromHex('#D4AF37'),
-                width: 2.2,
-              ),
-              borderRadius: pw.BorderRadius.circular(7),
+            border: pw.Border.all(
+              color: PdfColor.fromHex('#D4AF37'),
+              width: 8,
             ),
-            padding: const pw.EdgeInsets.all(10),
-            child: pw.Stack(
-              children: [
-                if (logoBytes.isNotEmpty)
-                  pw.Positioned.fill(
-                    child: pw.Center(
-                      child: pw.Opacity(
-                        opacity: 0.07,
-                        child: pw.ClipOval(
-                          child: pw.Image(
-                            pw.MemoryImage(logoBytes),
-                            width: 270,
-                            height: 270,
-                            fit: pw.BoxFit.cover,
-                          ),
-                        ),
+          ),
+          padding: const pw.EdgeInsets.all(12),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Row(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Container(
+                    width: 82,
+                    height: 82,
+                    decoration: pw.BoxDecoration(
+                      shape: pw.BoxShape.circle,
+                      border: pw.Border.all(
+                        color: PdfColor.fromHex('#0F172A'),
+                        width: 1.5,
                       ),
                     ),
+                    child: pw.ClipOval(
+                      child: logoBytes.isNotEmpty
+                          ? pw.Image(
+                              pw.MemoryImage(logoBytes),
+                              fit: pw.BoxFit.cover,
+                            )
+                          : pw.Center(child: pw.Text('LOGO')),
+                    ),
                   ),
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Column(
-                      children: [
-                        govTopBar,
-                        pw.SizedBox(height: 8),
-                        pw.Row(
-                          crossAxisAlignment: pw.CrossAxisAlignment.center,
-                          children: [
-                            pw.Container(
-                              width: 96,
-                              height: 96,
-                              decoration: pw.BoxDecoration(
-                                shape: pw.BoxShape.circle,
-                                border: pw.Border.all(
-                                  color: PdfColor.fromHex('#D4AF37'),
-                                  width: 2.5,
-                                ),
-                              ),
-                              child: pw.ClipOval(
-                                child: logoBytes.isNotEmpty
-                                    ? pw.Image(
-                                        pw.MemoryImage(logoBytes),
-                                        fit: pw.BoxFit.cover,
-                                      )
-                                    : pw.Center(child: pw.Text('LOGO')),
-                              ),
-                            ),
-                            pw.Expanded(
-                              child: pw.Column(
-                                children: [
-                                  schoolTitle,
-                                  schoolMeta,
-                                  pw.SizedBox(height: 5),
-                                  certBadge,
-                                ],
-                              ),
-                            ),
-                            pw.Container(
-                              width: 96,
-                              height: 96,
-                              decoration: pw.BoxDecoration(
-                                shape: pw.BoxShape.circle,
-                                border: pw.Border.all(
-                                  color: PdfColor.fromHex('#D4AF37'),
-                                  width: 2.0,
-                                ),
-                              ),
-                              child: pw.Center(
-                                child: pw.Text(
-                                  'JNGPS\nESTD',
-                                  textAlign: pw.TextAlign.center,
-                                  style: pw.TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: pw.FontWeight.bold,
-                                    color: PdfColor.fromHex('#0B2545'),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        pw.SizedBox(height: 9),
-                        pw.Row(
-                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                          children: [serialBox, yearBox, dateBox],
-                        ),
-                        pw.SizedBox(height: 12),
-                        pw.Row(
-                          crossAxisAlignment: pw.CrossAxisAlignment.start,
-                          children: [
-                            pw.Expanded(child: citationPanel),
-                            pw.SizedBox(width: 12),
-                            pw.Container(
-                              width: 194,
-                              padding: const pw.EdgeInsets.all(5),
-                              decoration: pw.BoxDecoration(
-                                color: PdfColor.fromHex('#FFFFFF'),
-                                border: pw.Border.all(
-                                  color: PdfColor.fromHex('#0B2545'),
-                                  width: 1.2,
-                                ),
-                                borderRadius: pw.BorderRadius.circular(7),
-                              ),
-                              child: pw.Column(
-                                children: [
-                                  evalHeader,
-                                  pw.SizedBox(height: 5),
-                                  ...evalItems,
-                                  evalNote,
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                  pw.SizedBox(width: 12),
+                  pw.Expanded(child: govHeader),
+                  pw.SizedBox(width: 10),
+                  pw.Table(
+                    border: pw.TableBorder.all(
+                      color: PdfColors.grey800,
+                      width: 1.0,
                     ),
-                    pw.Column(
-                      children: [
-                        pw.Row(
-                          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: pw.CrossAxisAlignment.end,
-                          children: [leftSign, sealBadge, rightSign],
-                        ),
-                        pw.SizedBox(height: 5),
-                        footerNote,
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                    children: tableWidgets,
+                  ),
+                ],
+              ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  serialLine,
+                  schoolLine,
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          upazilaDistrictLine,
+                          pw.SizedBox(height: 6),
+                          titleBox,
+                        ],
+                      ),
+                      dateLine,
+                    ],
+                  ),
+                ],
+              ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  nameLine,
+                  parentsLine,
+                  dobLine,
+                  classLine,
+                  evalLine,
+                  wishLine,
+                ],
+              ),
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [leftSign, sealCircle, rightSign],
+              ),
+            ],
           ),
         ),
       ),
