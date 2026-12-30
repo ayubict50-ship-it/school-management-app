@@ -36,7 +36,7 @@ class TestimonialPdfService {
     double hPad = 10,
     double vPad = 6,
     double? fixedHeight,
-    double lineHeight = 1.42,
+    double lineHeight = 1.38,
     double scale = 4.0,
   }) async {
     final safeText = text.trim().isEmpty ? ' ' : text;
@@ -196,40 +196,40 @@ class TestimonialPdfService {
 
     final serialBox = await _paintBoxText(
       'স্মারক / ক্রমিক নং: ${record.serialNo}',
-      width: 270,
-      fontSize: 11,
+      width: 245,
+      fontSize: 10.5,
       isBold: true,
       align: ui.TextAlign.left,
       textColor: const ui.Color(0xFF0F172A),
       bgColor: const ui.Color(0xFFFEFCE8),
       borderColor: const ui.Color(0xFFB45309),
       borderRadius: 4,
-      vPad: 4.5,
+      vPad: 4,
     );
 
     final yearBox = await _paintBoxText(
       'শিক্ষাবর্ষ: ${record.academicYear}  |  শ্রেণি: ${record.className}',
-      width: 250,
-      fontSize: 11,
+      width: 295,
+      fontSize: 10.5,
       isBold: true,
       textColor: const ui.Color(0xFF0B2545),
       bgColor: const ui.Color(0xFFF0F9FF),
       borderColor: const ui.Color(0xFF0F4C5C),
       borderRadius: 4,
-      vPad: 4.5,
+      vPad: 4,
     );
 
     final dateBox = await _paintBoxText(
-      'প্রদানের তারিখ: ${record.issueDate}',
-      width: 230,
-      fontSize: 11,
+      'তারিখ: ${record.issueDate}',
+      width: 225,
+      fontSize: 10.5,
       isBold: true,
       align: ui.TextAlign.right,
       textColor: const ui.Color(0xFF0F172A),
       bgColor: const ui.Color(0xFFFEFCE8),
       borderColor: const ui.Color(0xFFB45309),
       borderRadius: 4,
-      vPad: 4.5,
+      vPad: 4,
     );
 
     final dobWordsText = record.dateOfBirthWords.trim().isEmpty
@@ -247,7 +247,7 @@ class TestimonialPdfService {
 
     final citationPanel = await _paintBoxText(
       citationText,
-      width: 545,
+      width: 580,
       fontSize: 15.0,
       isBold: false,
       align: ui.TextAlign.left,
@@ -263,14 +263,14 @@ class TestimonialPdfService {
     );
 
     final evalHeader = await _paintBoxText(
-      'অবস্থানগত মূল্যায়ন',
-      width: 220,
-      fontSize: 12,
+      'মূল্যায়ন',
+      width: 180,
+      fontSize: 10.5,
       isBold: true,
       textColor: const ui.Color(0xFFFEF9C3),
       bgColor: const ui.Color(0xFF0B2545),
-      borderRadius: 5,
-      vPad: 5.5,
+      borderRadius: 4,
+      vPad: 3.5,
     );
 
     const allLevels = [
@@ -284,11 +284,11 @@ class TestimonialPdfService {
       final isSelected = record.attainmentLevel == lvl;
       evalItems.add(
         pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 7),
+          padding: const pw.EdgeInsets.only(bottom: 3.5),
           child: await _paintBoxText(
-            isSelected ? '★  $lvl' : '◇  $lvl',
-            width: 220,
-            fontSize: 11.5,
+            isSelected ? '★ $lvl' : '◇ $lvl',
+            width: 180,
+            fontSize: 9.5,
             isBold: isSelected,
             align: ui.TextAlign.left,
             textColor: isSelected
@@ -300,45 +300,50 @@ class TestimonialPdfService {
             borderColor: isSelected
                 ? const ui.Color(0xFF047857)
                 : const ui.Color(0xFFCBD5E1),
-            borderWidth: isSelected ? 1.6 : 0.9,
-            borderRadius: 5,
-            vPad: 6,
+            borderWidth: isSelected ? 1.3 : 0.8,
+            borderRadius: 4,
+            hPad: 6,
+            vPad: 2.5,
+            lineHeight: 1.2,
           ),
         ),
       );
     }
 
     final evalNote = await _paintBoxText(
-      'নির্বাচিত মান: ${record.attainmentLevel}',
-      width: 220,
-      fontSize: 10.5,
+      'মান: ${record.attainmentLevel}',
+      width: 180,
+      fontSize: 9.2,
       isBold: true,
       textColor: const ui.Color(0xFF78350F),
       bgColor: const ui.Color(0xFFFEF3C7),
-      borderRadius: 5,
-      vPad: 4.5,
+      borderRadius: 4,
+      hPad: 6,
+      vPad: 2.5,
+      lineHeight: 1.2,
     );
 
     final leftSignLabel = record.showSealAndSignature
-        ? 'শ্রেণি শিক্ষকের স্বাক্ষর ও সিল\n${record.classTeacherName}'
+        ? 'শ্রেণি শিক্ষকের স্বাক্ষর, সিল ও সই\n${record.classTeacherName}'
             '${record.classTeacherPhone.isEmpty ? '' : '\nমোবাইল: ${record.classTeacherPhone}'}'
-        : '....................................................\nশ্রেণি শিক্ষকের স্বাক্ষর ও সিল';
+        : '\n....................................................\nশ্রেণি শিক্ষকের স্বাক্ষর, সিল ও সই';
 
     final rightSignLabel = record.showSealAndSignature
-        ? 'প্রধান শিক্ষকের স্বাক্ষর ও সিল\n${record.headTeacherName}'
+        ? 'প্রধান শিক্ষকের স্বাক্ষর, সিল ও সই\n${record.headTeacherName}'
             '${record.headTeacherPhone.isEmpty ? '' : '\nমোবাইল: ${record.headTeacherPhone}'}'
-        : '....................................................\nপ্রধান শিক্ষকের স্বাক্ষর ও সিল';
+        : '\n....................................................\nপ্রধান শিক্ষকের স্বাক্ষর, সিল ও সই';
 
     final leftSign = await _paintBoxText(
       leftSignLabel,
-      width: 270,
+      width: 315,
       fontSize: 11,
       isBold: true,
       textColor: const ui.Color(0xFF0F172A),
       bgColor: const ui.Color(0xFFF8FAFC),
       borderColor: const ui.Color(0xFF0F4C5C),
       borderRadius: 6,
-      vPad: 7,
+      fixedHeight: 82,
+      vPad: 6,
     );
 
     final sealBadge = await _paintBoxText(
@@ -351,20 +356,21 @@ class TestimonialPdfService {
       borderColor: const ui.Color(0xFFD4AF37),
       borderWidth: 1.5,
       borderRadius: 48,
-      fixedHeight: 62,
+      fixedHeight: 64,
       vPad: 4,
     );
 
     final rightSign = await _paintBoxText(
       rightSignLabel,
-      width: 270,
+      width: 315,
       fontSize: 11,
       isBold: true,
       textColor: const ui.Color(0xFF0B2545),
       bgColor: const ui.Color(0xFFFEFCE8),
       borderColor: const ui.Color(0xFFD4AF37),
       borderRadius: 6,
-      vPad: 7,
+      fixedHeight: 82,
+      vPad: 6,
     );
 
     final footerNote = await _paintBoxText(
@@ -489,20 +495,20 @@ class TestimonialPdfService {
                             pw.Expanded(child: citationPanel),
                             pw.SizedBox(width: 12),
                             pw.Container(
-                              width: 234,
-                              padding: const pw.EdgeInsets.all(6),
+                              width: 194,
+                              padding: const pw.EdgeInsets.all(5),
                               decoration: pw.BoxDecoration(
                                 color: PdfColor.fromHex('#FFFFFF'),
                                 border: pw.Border.all(
                                   color: PdfColor.fromHex('#0B2545'),
-                                  width: 1.4,
+                                  width: 1.2,
                                 ),
-                                borderRadius: pw.BorderRadius.circular(8),
+                                borderRadius: pw.BorderRadius.circular(7),
                               ),
                               child: pw.Column(
                                 children: [
                                   evalHeader,
-                                  pw.SizedBox(height: 8),
+                                  pw.SizedBox(height: 5),
                                   ...evalItems,
                                   evalNote,
                                 ],
