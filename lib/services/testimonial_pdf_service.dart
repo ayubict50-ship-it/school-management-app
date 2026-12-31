@@ -22,6 +22,123 @@ class TestimonialPdfService {
     }
   }
 
+  // Decorative certificate frame. This is intentionally kept inside this
+  // service so no other application file or asset reference needs changing.
+  static Future<Uint8List> _buildOrnateFrame() async {
+    const double w = 1680;
+    const double h = 1188;
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+
+    final paper = ui.Paint()..color = const ui.Color(0xFFFAF7EC);
+    canvas.drawRect(const ui.Rect.fromLTWH(0, 0, w, h), paper);
+
+    final gold = ui.Paint()
+      ..color = const ui.Color(0xFFC6A04A)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 5;
+    final darkGold = ui.Paint()
+      ..color = const ui.Color(0xFF9A762D)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 2.2;
+    final navy = ui.Paint()
+      ..color = const ui.Color(0xFF173653)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 13
+      ..strokeJoin = ui.StrokeJoin.round;
+
+    canvas.drawRRect(
+      ui.RRect.fromRectAndRadius(
+        const ui.Rect.fromLTWH(24, 24, w - 48, h - 48),
+        const ui.Radius.circular(34),
+      ),
+      navy,
+    );
+    canvas.drawRRect(
+      ui.RRect.fromRectAndRadius(
+        const ui.Rect.fromLTWH(43, 43, w - 86, h - 86),
+        const ui.Radius.circular(27),
+      ),
+      gold,
+    );
+    canvas.drawRRect(
+      ui.RRect.fromRectAndRadius(
+        const ui.Rect.fromLTWH(57, 57, w - 114, h - 114),
+        const ui.Radius.circular(22),
+      ),
+      darkGold,
+    );
+
+    void drawFlourish(double x, double y, double sx, double sy) {
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.scale(sx, sy);
+      final p = ui.Paint()
+        ..color = const ui.Color(0xFFB99A50)
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeCap = ui.StrokeCap.round;
+      final fill = ui.Paint()
+        ..color = const ui.Color(0xFFD8C18A)
+        ..style = ui.PaintingStyle.fill;
+      final path = ui.Path()
+        ..moveTo(0, 112)
+        ..cubicTo(18, 65, 5, 28, 52, 4)
+        ..cubicTo(82, -9, 110, 12, 96, 38)
+        ..cubicTo(84, 59, 55, 49, 63, 29)
+        ..moveTo(4, 91)
+        ..cubicTo(48, 82, 70, 102, 84, 132)
+        ..moveTo(29, 58)
+        ..cubicTo(7, 45, 12, 20, 34, 17)
+        ..moveTo(49, 80)
+        ..cubicTo(83, 72, 111, 83, 126, 111);
+      canvas.drawPath(path, p);
+      final leaf1 = ui.Path()
+        ..moveTo(23, 77)
+        ..quadraticBezierTo(1, 45, 39, 48)
+        ..quadraticBezierTo(47, 68, 23, 77)
+        ..close();
+      final leaf2 = ui.Path()
+        ..moveTo(77, 92)
+        ..quadraticBezierTo(82, 57, 111, 73)
+        ..quadraticBezierTo(106, 96, 77, 92)
+        ..close();
+      canvas.drawPath(leaf1, fill);
+      canvas.drawPath(leaf1, p);
+      canvas.drawPath(leaf2, fill);
+      canvas.drawPath(leaf2, p);
+      canvas.drawCircle(const ui.Offset(8, 110), 5, fill);
+      canvas.restore();
+    }
+
+    // Four matching corner ornaments.
+    drawFlourish(62, 62, 1.0, 1.0);
+    drawFlourish(w - 62, 62, -1.0, 1.0);
+    drawFlourish(62, h - 62, 1.0, -1.0);
+    drawFlourish(w - 62, h - 62, -1.0, -1.0);
+
+    // Small gold dots and fine corner rails echo the supplied sample.
+    final dot = ui.Paint()..color = const ui.Color(0xFFC6A04A);
+    for (final point in <ui.Offset>[
+      const ui.Offset(150, 88), const ui.Offset(w - 150, 88),
+      const ui.Offset(150, h - 88), const ui.Offset(w - 150, h - 88),
+    ]) {
+      canvas.drawCircle(point, 5, dot);
+    }
+    final rail = ui.Paint()
+      ..color = const ui.Color(0xFFD4BD83)
+      ..strokeWidth = 2;
+    canvas.drawLine(const ui.Offset(145, 72), const ui.Offset(w - 145, 72), rail);
+    canvas.drawLine(const ui.Offset(145, h - 72), const ui.Offset(w - 145, h - 72), rail);
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(w.toInt(), h.toInt());
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+    return data!.buffer.asUint8List();
+  }
+
   static Future<pw.Widget> _paintBoxText(
     String text, {
     required double width,
@@ -156,6 +273,7 @@ class TestimonialPdfService {
     final doc = pw.Document();
     final logoBytes = await _loadAssetBytes(_logoPath);
     final govLogoBytes = await _loadAssetBytes(_govLogoPath);
+    final frameBytes = await _buildOrnateFrame();
 
     const double innerW = 786.0;
 
@@ -439,6 +557,12 @@ class TestimonialPdfService {
             padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: pw.Stack(
               children: [
+                pw.Positioned.fill(
+                  child: pw.Image(
+                    pw.MemoryImage(frameBytes),
+                    fit: pw.BoxFit.fill,
+                  ),
+                ),
                 if (logoBytes.isNotEmpty)
                   pw.Positioned.fill(
                     child: pw.Center(
