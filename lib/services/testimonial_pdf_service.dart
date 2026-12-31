@@ -37,7 +37,7 @@ class TestimonialPdfService {
     double hPad = 8,
     double vPad = 4,
     double? fixedHeight,
-    double lineHeight = 1.35,
+    double lineHeight = 1.32,
     double scale = 4.2,
     bool drawBottomLine = false,
   }) async {
@@ -125,7 +125,7 @@ class TestimonialPdfService {
     if (drawBottomLine) {
       final linePaint = ui.Paint()
         ..color = const ui.Color(0xFF94A3B8)
-        ..strokeWidth = 0.85;
+        ..strokeWidth = 0.8;
       canvas.drawLine(
         ui.Offset(hPad, totalHeight - 2),
         ui.Offset(width - hPad, totalHeight - 2),
@@ -161,17 +161,28 @@ class TestimonialPdfService {
 
     final govBanner = await _paintBoxText(
       'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার - প্রাথমিক শিক্ষা অধিদপ্তর',
-      width: 470,
+      width: 490,
       fontSize: 13.5,
       isBold: true,
       align: ui.TextAlign.center,
       textColor: const ui.Color(0xFFFEF3C7),
       bgColor: const ui.Color(0xFF0B2545),
-      gradientEndColor: const ui.Color(0xFF134074),
+      gradientEndColor: const ui.Color(0xFF1E3A5F),
       borderColor: const ui.Color(0xFFD4AF37),
-      borderWidth: 1.4,
-      borderRadius: 6,
+      borderWidth: 1.6,
+      borderRadius: 14,
       vPad: 5,
+    );
+
+    final tableTitle = await _paintBoxText(
+      'মূল্যায়ন ও নম্বর বিভাজন',
+      width: 196,
+      fontSize: 9.5,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 1.5,
+      lineHeight: 1.1,
     );
 
     const scoreRows = [
@@ -191,39 +202,35 @@ class TestimonialPdfService {
           children: [
             await _paintBoxText(
               scoreRows[i].$1,
-              width: 72,
-              fontSize: isHeader ? 10.0 : 9.5,
+              width: 64,
+              fontSize: isHeader ? 9.2 : 8.8,
               isBold: true,
               align: ui.TextAlign.center,
-              textColor: isHeader
-                  ? const ui.Color(0xFFFEF3C7)
-                  : const ui.Color(0xFF0F172A),
+              textColor: const ui.Color(0xFF0F172A),
               bgColor: isHeader
-                  ? const ui.Color(0xFF0B2545)
+                  ? const ui.Color(0xFFE6D5A7)
                   : (isMatch
-                      ? const ui.Color(0xFFFEF08A)
+                      ? const ui.Color(0xFFEAB308)
                       : const ui.Color(0xFFFFFDF7)),
-              vPad: 2.8,
-              hPad: 3,
-              lineHeight: 1.15,
+              vPad: 2.0,
+              hPad: 2,
+              lineHeight: 1.1,
             ),
             await _paintBoxText(
               scoreRows[i].$2,
-              width: 128,
-              fontSize: isHeader ? 10.0 : 9.5,
+              width: 132,
+              fontSize: isHeader ? 9.2 : 8.8,
               isBold: isHeader || isMatch,
               align: ui.TextAlign.center,
-              textColor: isHeader
-                  ? const ui.Color(0xFFFEF3C7)
-                  : const ui.Color(0xFF0F172A),
+              textColor: const ui.Color(0xFF0F172A),
               bgColor: isHeader
-                  ? const ui.Color(0xFF0B2545)
+                  ? const ui.Color(0xFFE6D5A7)
                   : (isMatch
-                      ? const ui.Color(0xFFFEF08A)
+                      ? const ui.Color(0xFFEAB308)
                       : const ui.Color(0xFFFFFDF7)),
-              vPad: 2.8,
-              hPad: 3,
-              lineHeight: 1.15,
+              vPad: 2.0,
+              hPad: 2,
+              lineHeight: 1.1,
             ),
           ],
         ),
@@ -232,83 +239,83 @@ class TestimonialPdfService {
 
     final schoolNameLine = await _paintBoxText(
       record.schoolName,
-      width: 470,
-      fontSize: 21,
+      width: 490,
+      fontSize: 21.5,
       isBold: true,
       align: ui.TextAlign.center,
-      textColor: const ui.Color(0xFF0B2545),
+      textColor: const ui.Color(0xFF0F172A),
       vPad: 2,
-      lineHeight: 1.18,
+      lineHeight: 1.15,
     );
 
     final schoolAddrLine = await _paintBoxText(
-      'উপজেলা: ${record.upazila}  |  জেলা: ${record.district}',
-      width: 470,
-      fontSize: 12,
+      'উপজেলা: ${record.upazila}  |  জেলা: ${record.district}।',
+      width: 490,
+      fontSize: 12.5,
       isBold: true,
       align: ui.TextAlign.center,
-      textColor: const ui.Color(0xFF7C2D12),
+      textColor: const ui.Color(0xFF1E293B),
       vPad: 1.5,
     );
 
     final titlePill = await _paintBoxText(
       '✦  প্রত্যয়ন পত্র  ✦',
-      width: 245,
-      fontSize: 19,
+      width: 240,
+      fontSize: 18.5,
       isBold: true,
       align: ui.TextAlign.center,
       textColor: const ui.Color(0xFFFEF9C3),
-      bgColor: const ui.Color(0xFF0F4C5C),
-      gradientEndColor: const ui.Color(0xFF0B2545),
+      bgColor: const ui.Color(0xFF0B2545),
+      gradientEndColor: const ui.Color(0xFF1E3A5F),
       borderColor: const ui.Color(0xFFD4AF37),
       borderWidth: 1.8,
-      borderRadius: 20,
+      borderRadius: 18,
       vPad: 4,
     );
 
     final serialChip = await _paintBoxText(
-      'সিরিয়াল নং- ${record.serialNo}',
-      width: 230,
+      'স্মারক নং- ${record.serialNo}',
+      width: 185,
       fontSize: 11.5,
       isBold: true,
-      textColor: const ui.Color(0xFF0B2545),
-      bgColor: const ui.Color(0xFFF8FAFC),
-      borderColor: const ui.Color(0xFFD4AF37),
-      borderRadius: 5,
-      vPad: 3.5,
+      textColor: const ui.Color(0xFF0F172A),
+      bgColor: const ui.Color(0xFFFFFDF7),
+      borderColor: const ui.Color(0xFFB45309),
+      borderRadius: 4,
+      vPad: 3,
     );
 
     final dateChip = await _paintBoxText(
       'তারিখ: ${record.issueDate}',
-      width: 220,
+      width: 205,
       fontSize: 11.5,
       isBold: true,
-      align: ui.TextAlign.right,
-      textColor: const ui.Color(0xFF0B2545),
-      bgColor: const ui.Color(0xFFF8FAFC),
-      borderColor: const ui.Color(0xFFD4AF37),
-      borderRadius: 5,
-      vPad: 3.5,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF0F172A),
+      bgColor: const ui.Color(0xFFFFFDF7),
+      borderColor: const ui.Color(0xFFB45309),
+      borderRadius: 4,
+      vPad: 3,
     );
 
     final nameLine = await _paintBoxText(
       'প্রত্যয়ন করা যাচ্ছে যে:  ${record.studentName}',
-      width: innerW - 24,
+      width: innerW - 36,
       fontSize: 15,
       isBold: true,
       textColor: const ui.Color(0xFF0F172A),
-      vPad: 5,
+      vPad: 4,
       hPad: 4,
       drawBottomLine: true,
     );
 
     final parentsLine = await _paintBoxText(
-      'পিতা: ${record.fatherName}          মাতা: ${record.motherName}',
-      width: innerW - 24,
+      'পিতা: ${record.fatherName},  মাতা: ${record.motherName}',
+      width: innerW - 36,
       fontSize: 14.5,
       isBold: true,
       textColor: const ui.Color(0xFF0F172A),
-      vPad: 5,
+      vPad: 4,
       hPad: 4,
       drawBottomLine: true,
     );
@@ -319,92 +326,92 @@ class TestimonialPdfService {
 
     final dobLine = await _paintBoxText(
       'জন্ম তারিখ: ${record.dateOfBirthDigits} খ্রি.$dobWordsPart',
-      width: innerW - 24,
+      width: innerW - 36,
       fontSize: 14.5,
       isBold: true,
       textColor: const ui.Color(0xFF0F172A),
-      vPad: 5,
+      vPad: 4,
       hPad: 4,
       drawBottomLine: true,
     );
 
     final classLine = await _paintBoxText(
-      'রোল: ${record.roll}   সে এই বিদ্যালয়ে ${record.academicYear} ইং শিক্ষাবর্ষে ${record.className} শ্রেণিতে অধ্যয়ন করেছে। তার ${record.className} শ্রেণির',
-      width: innerW - 24,
-      fontSize: 14.2,
+      'রোল: ${record.roll}                 সে এই বিদ্যালয়ে ${record.academicYear} ইং শিক্ষাবর্ষে ${record.className} শ্রেণিতে অধ্যয়ন করেছে। তার ${record.className} শ্রেণির',
+      width: innerW - 36,
+      fontSize: 14,
       isBold: true,
       textColor: const ui.Color(0xFF0F172A),
-      vPad: 5,
+      vPad: 4,
       hPad: 4,
       drawBottomLine: true,
     );
 
     final evalLine = await _paintBoxText(
       'প্রান্তিক মূল্যায়ন ${record.academicYear} এ অবস্থানগত মান:  ${record.attainmentLevel}',
-      width: innerW - 24,
+      width: innerW - 36,
       fontSize: 14.5,
       isBold: true,
-      textColor: const ui.Color(0xFF064E3B),
-      vPad: 5,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 4,
       hPad: 4,
       drawBottomLine: true,
     );
 
     final wishLine = await _paintBoxText(
       'আমি তার উজ্জ্বল ভবিষ্যৎ ও সর্বাঙ্গীন মঙ্গল কামনা করছি।',
-      width: innerW - 24,
+      width: innerW - 36,
       fontSize: 14.2,
       isBold: true,
-      textColor: const ui.Color(0xFF1E293B),
-      vPad: 4,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 3,
       hPad: 4,
     );
 
     final leftSign = await _paintBoxText(
-      'স্বাক্ষর: ${record.showSealAndSignature ? '____________' : '...............'}\n'
-      'শ্রেণি শিক্ষকের নাম: ${record.classTeacherName.isEmpty ? '..........................' : record.classTeacherName}\n'
+      'শ্রেণি শিক্ষক\n'
+      '........................................\n'
+      'স্বাক্ষর\n'
+      'নাম: ${record.classTeacherName.isEmpty ? '..........................' : record.classTeacherName}\n'
+      'পদবি: শ্রেণি শিক্ষক\n'
       'মোবাইল: ${record.classTeacherPhone.isEmpty ? '..........................' : record.classTeacherPhone}',
-      width: 285,
-      fontSize: 12.2,
+      width: 265,
+      fontSize: 11.5,
       isBold: true,
+      align: ui.TextAlign.center,
       textColor: const ui.Color(0xFF0F172A),
-      bgColor: const ui.Color(0xFFF8FAFC),
-      borderColor: const ui.Color(0xFF0F4C5C),
-      borderRadius: 6,
-      fixedHeight: 84,
-      vPad: 6,
-      lineHeight: 1.4,
+      vPad: 2,
+      lineHeight: 1.32,
     );
 
     final sealCircle = await _paintBoxText(
-      'Estd-1989\nসিলমোহর',
-      width: 112,
-      fontSize: 11,
+      'অফিসিয়াল সিলমোহর\n\n\nপ্রতিষ্ঠিত: ১৯৮৯',
+      width: 116,
+      fontSize: 9.8,
       isBold: true,
       align: ui.TextAlign.center,
-      textColor: const ui.Color(0xFF78350F),
-      bgColor: const ui.Color(0xFFFFFBEB),
-      borderColor: const ui.Color(0xFFD4AF37),
+      textColor: const ui.Color(0xFF1E293B),
+      bgColor: const ui.Color(0xFFFFFDF8),
+      borderColor: const ui.Color(0xFF334155),
       borderWidth: 1.8,
-      borderRadius: 56,
-      fixedHeight: 74,
+      borderRadius: 58,
+      fixedHeight: 98,
       vPad: 4,
     );
 
     final rightSign = await _paintBoxText(
-      'স্বাক্ষর: ${record.showSealAndSignature ? '____________' : '...............'}\n'
-      'প্রধান শিক্ষকের নাম: ${record.headTeacherName.isEmpty ? '..........................' : record.headTeacherName}\n'
+      'প্রধান শিক্ষক\n'
+      '........................................\n'
+      'স্বাক্ষর\n'
+      'নাম: ${record.headTeacherName.isEmpty ? '..........................' : record.headTeacherName}\n'
+      'পদবি: প্রধান শিক্ষক\n'
       'মোবাইল: ${record.headTeacherPhone.isEmpty ? '..........................' : record.headTeacherPhone}',
-      width: 295,
-      fontSize: 12.2,
+      width: 275,
+      fontSize: 11.5,
       isBold: true,
-      textColor: const ui.Color(0xFF0B2545),
-      bgColor: const ui.Color(0xFFFEFCE8),
-      borderColor: const ui.Color(0xFFD4AF37),
-      borderRadius: 6,
-      fixedHeight: 84,
-      vPad: 6,
-      lineHeight: 1.4,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF0F172A),
+      vPad: 2,
+      lineHeight: 1.32,
     );
 
     doc.addPage(
@@ -413,35 +420,35 @@ class TestimonialPdfService {
         margin: const pw.EdgeInsets.all(10),
         build: (_) => pw.Container(
           decoration: pw.BoxDecoration(
-            color: PdfColor.fromHex('#FFFDF8'),
+            color: PdfColor.fromHex('#FDFBF5'),
             border: pw.Border.all(
               color: PdfColor.fromHex('#0B2545'),
               width: 4.5,
             ),
-            borderRadius: pw.BorderRadius.circular(10),
+            borderRadius: pw.BorderRadius.circular(14),
           ),
           padding: const pw.EdgeInsets.all(4),
           child: pw.Container(
             decoration: pw.BoxDecoration(
               border: pw.Border.all(
-                color: PdfColor.fromHex('#D4AF37'),
-                width: 2.2,
+                color: PdfColor.fromHex('#C59B27'),
+                width: 2.0,
               ),
-              borderRadius: pw.BorderRadius.circular(7),
+              borderRadius: pw.BorderRadius.circular(10),
             ),
-            padding: const pw.EdgeInsets.all(12),
+            padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: pw.Stack(
               children: [
                 if (logoBytes.isNotEmpty)
                   pw.Positioned.fill(
                     child: pw.Center(
                       child: pw.Opacity(
-                        opacity: 0.06,
+                        opacity: 0.08,
                         child: pw.ClipOval(
                           child: pw.Image(
                             pw.MemoryImage(logoBytes),
-                            width: 260,
-                            height: 260,
+                            width: 220,
+                            height: 220,
                             fit: pw.BoxFit.cover,
                           ),
                         ),
@@ -455,47 +462,50 @@ class TestimonialPdfService {
                     pw.Row(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Container(
-                          width: 92,
-                          height: 92,
-                          decoration: pw.BoxDecoration(
-                            shape: pw.BoxShape.circle,
-                            border: pw.Border.all(
-                              color: PdfColor.fromHex('#D4AF37'),
-                              width: 2.5,
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.only(top: 24),
+                          child: pw.Container(
+                            width: 88,
+                            height: 88,
+                            decoration: pw.BoxDecoration(
+                              shape: pw.BoxShape.circle,
+                              border: pw.Border.all(
+                                color: PdfColor.fromHex('#C59B27'),
+                                width: 2.4,
+                              ),
                             ),
-                          ),
-                          child: pw.ClipOval(
-                            child: logoBytes.isNotEmpty
-                                ? pw.Image(
-                                    pw.MemoryImage(logoBytes),
-                                    fit: pw.BoxFit.cover,
-                                  )
-                                : pw.Center(child: pw.Text('LOGO')),
+                            child: pw.ClipOval(
+                              child: logoBytes.isNotEmpty
+                                  ? pw.Image(
+                                      pw.MemoryImage(logoBytes),
+                                      fit: pw.BoxFit.cover,
+                                    )
+                                  : pw.Center(child: pw.Text('LOGO')),
+                            ),
                           ),
                         ),
                         pw.Expanded(
                           child: pw.Column(
                             children: [
                               govBanner,
-                              pw.SizedBox(height: 5),
+                              pw.SizedBox(height: 6),
                               schoolNameLine,
                               schoolAddrLine,
-                              pw.SizedBox(height: 5),
+                              pw.SizedBox(height: 6),
                               titlePill,
                             ],
                           ),
                         ),
                         pw.Column(
-                          crossAxisAlignment: pw.CrossAxisAlignment.end,
+                          crossAxisAlignment: pw.CrossAxisAlignment.center,
                           children: [
                             pw.Container(
-                              width: 82,
-                              height: 82,
+                              width: 84,
+                              height: 84,
                               decoration: pw.BoxDecoration(
                                 shape: pw.BoxShape.circle,
                                 border: pw.Border.all(
-                                  color: PdfColor.fromHex('#0F4C5C'),
+                                  color: PdfColor.fromHex('#C59B27'),
                                   width: 2.0,
                                 ),
                               ),
@@ -508,11 +518,13 @@ class TestimonialPdfService {
                                     : pw.Center(child: pw.Text('GOV')),
                               ),
                             ),
-                            pw.SizedBox(height: 6),
+                            pw.SizedBox(height: 4),
+                            tableTitle,
+                            pw.SizedBox(height: 2),
                             pw.Table(
                               border: pw.TableBorder.all(
-                                color: PdfColor.fromHex('#0B2545'),
-                                width: 0.9,
+                                color: PdfColor.fromHex('#64748B'),
+                                width: 0.8,
                               ),
                               children: tableWidgets,
                             ),
@@ -524,30 +536,16 @@ class TestimonialPdfService {
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [serialChip, dateChip],
                     ),
-                    pw.Container(
-                      padding: const pw.EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: pw.BoxDecoration(
-                        color: PdfColor.fromHex('#FFFFFF'),
-                        border: pw.Border.all(
-                          color: PdfColor.fromHex('#D4AF37'),
-                          width: 1.2,
-                        ),
-                        borderRadius: pw.BorderRadius.circular(8),
-                      ),
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          nameLine,
-                          parentsLine,
-                          dobLine,
-                          classLine,
-                          evalLine,
-                          wishLine,
-                        ],
-                      ),
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        nameLine,
+                        parentsLine,
+                        dobLine,
+                        classLine,
+                        evalLine,
+                        wishLine,
+                      ],
                     ),
                     pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
