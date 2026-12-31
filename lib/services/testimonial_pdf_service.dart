@@ -3238,10 +3238,12 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                 pw.Positioned(
                   left: 77,
                   top: 69,
-                  right: pageW - 77 - 72,
-                  height: 72,
-                  child: pw.ClipOval(
-                    child: pw.Image(pw.MemoryImage(logoBytes), fit: pw.BoxFit.cover),
+                  child: pw.SizedBox(
+                    width: 72,
+                    height: 72,
+                    child: pw.ClipOval(
+                      child: pw.Image(pw.MemoryImage(logoBytes), fit: pw.BoxFit.cover),
+                    ),
                   ),
                 ),
               // Government monogram (right).
@@ -3249,10 +3251,12 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                 pw.Positioned(
                   left: 805,
                   top: 64,
-                  right: pageW - 805 - 66,
-                  height: 66,
-                  child: pw.ClipOval(
-                    child: pw.Image(pw.MemoryImage(govLogoBytes), fit: pw.BoxFit.contain),
+                  child: pw.SizedBox(
+                    width: 66,
+                    height: 66,
+                    child: pw.ClipOval(
+                      child: pw.Image(pw.MemoryImage(govLogoBytes), fit: pw.BoxFit.contain),
+                    ),
                   ),
                 ),
               pw.Positioned(left: 195, top: 79, right: pageW - 195 - 570, child: schoolName),
@@ -3277,11 +3281,13 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                 pw.Positioned(
                   left: 390,
                   top: 218,
-                  right: pageW - 390 - 175,
-                  height: 175,
-                  child: pw.Opacity(
-                    opacity: 0.075,
-                    child: pw.Image(pw.MemoryImage(logoBytes), fit: pw.BoxFit.contain),
+                  child: pw.SizedBox(
+                    width: 175,
+                    height: 175,
+                    child: pw.Opacity(
+                      opacity: 0.075,
+                      child: pw.Image(pw.MemoryImage(logoBytes), fit: pw.BoxFit.contain),
+                    ),
                   ),
                 ),
               pw.Positioned(left: 70, top: 250, child: nameLine),
@@ -3294,9 +3300,10 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
               pw.Positioned(
                 left: 432,
                 top: 400,
-                right: pageW - 432 - 96,
-                height: 96,
-                child: pw.Container(
+                child: pw.SizedBox(
+                  width: 96,
+                  height: 96,
+                  child: pw.Container(
                   decoration: pw.BoxDecoration(
                     shape: pw.BoxShape.circle,
                     border: pw.Border.all(
@@ -3309,6 +3316,7 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                       'সিল',
                       style: pw.TextStyle(fontSize: 9, color: PdfColor.fromHex('#1E3A5F')),
                     ),
+                  ),
                   ),
                 ),
               ),
