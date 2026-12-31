@@ -3238,7 +3238,7 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                 pw.Positioned(
                   left: 77,
                   top: 69,
-                  width: 72,
+                  right: pageW - 77 - 72,
                   height: 72,
                   child: pw.ClipOval(
                     child: pw.Image(pw.MemoryImage(logoBytes), fit: pw.BoxFit.cover),
@@ -3249,21 +3249,21 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                 pw.Positioned(
                   left: 805,
                   top: 64,
-                  width: 66,
+                  right: pageW - 805 - 66,
                   height: 66,
                   child: pw.ClipOval(
                     child: pw.Image(pw.MemoryImage(govLogoBytes), fit: pw.BoxFit.contain),
                   ),
                 ),
-              pw.Positioned(left: 195, top: 79, width: 570, child: schoolName),
-              pw.Positioned(left: 195, top: 119, width: 570, child: schoolAddress),
+              pw.Positioned(left: 195, top: 79, right: pageW - 195 - 570, child: schoolName),
+              pw.Positioned(left: 195, top: 119, right: pageW - 195 - 570, child: schoolAddress),
               pw.Positioned(left: 74, top: 211, child: serial),
               pw.Positioned(left: 600, top: 211, child: date),
               pw.Positioned(left: 744, top: 151, child: tableTitle),
               pw.Positioned(
                 left: 744,
                 top: 170,
-                width: 142,
+                right: pageW - 744 - 142,
                 child: pw.Table(
                   border: pw.TableBorder.all(
                     color: PdfColor.fromHex('#9B8756'),
@@ -3277,7 +3277,7 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                 pw.Positioned(
                   left: 390,
                   top: 218,
-                  width: 175,
+                  right: pageW - 390 - 175,
                   height: 175,
                   child: pw.Opacity(
                     opacity: 0.075,
@@ -3294,7 +3294,7 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
               pw.Positioned(
                 left: 432,
                 top: 400,
-                width: 96,
+                right: pageW - 432 - 96,
                 height: 96,
                 child: pw.Container(
                   decoration: pw.BoxDecoration(
