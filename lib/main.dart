@@ -353,7 +353,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const DynamicTableScreen(),
+        builder: (_) => DynamicTableScreen(),
       ),
     );
   }
@@ -1965,3 +1965,6 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     );
   }
 }
+```[cite: 10, 12]
+
+আপনার প্রজেক্টে `lib/services/dynamic_table_pdf_service.dart` ফাইলটির কোড কপি করে দিলে ডাইনামিক টেবিলের PDF এক্সপোর্টও একদম যুক্ত হয়ে যাবে[cite: 9, 11]।
