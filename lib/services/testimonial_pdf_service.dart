@@ -3297,11 +3297,11 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
               pw.Positioned(left: 70, top: 312, child: dobLine),
               pw.Positioned(left: 70, top: 343, child: classLine),
               pw.Positioned(left: 70, top: 374, child: evalLine),
-              pw.Positioned(left: 70, top: 386, child: wishLine),
-              pw.Positioned(left: 94, top: 410, child: leftSign),
+              pw.Positioned(left: 70, top: 399, child: wishLine),
+              pw.Positioned(left: 94, top: 430, child: leftSign),
               pw.Positioned(
                 left: 432,
-                top: 400,
+                top: 420,
                 child: pw.SizedBox(
                   width: 96,
                   height: 96,
@@ -3315,14 +3315,15 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                   ),
                   child: pw.Center(
                     child: pw.Text(
-                      'সিল',
-                      style: pw.TextStyle(fontSize: 9, color: PdfColor.fromHex('#1E3A5F')),
+                      'অফিসিয়াল\nসিল',
+                      textAlign: pw.TextAlign.center,
+                      style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#1E3A5F')),
                     ),
                   ),
                   ),
                 ),
               ),
-              pw.Positioned(left: 636, top: 410, child: rightSign),
+              pw.Positioned(left: 636, top: 430, child: rightSign),
             ],
           ),
         ),
