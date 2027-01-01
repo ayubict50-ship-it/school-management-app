@@ -3019,7 +3019,9 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
 
     // The decorative frame, top banner and title plaque are embedded here.
     // This keeps the design self-contained: no pubspec.yaml change is needed.
-    final templateBytes = base64Decode(_templateBase64);
+    final templateBytes = base64Decode(
+      _templateBase64.replaceAll(RegExp(r'\s+'), ''),
+    );
     final templateImage = pw.MemoryImage(templateBytes);
 
     const double pageW = 960;
