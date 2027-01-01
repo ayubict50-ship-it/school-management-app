@@ -11,11 +11,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'screens/admission_form_screen.dart';
 import 'screens/casual_leave_screen.dart';
-import 'screens/dynamic_table_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/testimonial_form_screen.dart';
 import 'app/app_startup_gate.dart';
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
@@ -34,8 +32,8 @@ class UniversalSchoolApp extends StatelessWidget {
         primarySwatch: Colors.teal,
         useMaterial3: true,
       ),
-      home: const AppStartupGate(),
-    );
+     home: const AppStartupGate(),
+      );
   }
 }
 
@@ -349,15 +347,6 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     );
   }
 
-  void _openDynamicTableScreen() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => DynamicTableScreen(),
-      ),
-    );
-  }
-
   void _openTestimonialScreen() {
     Navigator.push(
       context,
@@ -373,6 +362,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     );
   }
 
+  /// সুপার ডিজাইন বক্স পেইন্টিং হেল্পার: গ্রেডিয়েন্ট/সলিড কালার, বর্ডার ও হাই-রেজোলিউশন PDF বক্স আঁকে
   Future<pw.Widget> _paintBoxText(
     String text, {
     required double width,
@@ -703,7 +693,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Container(
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
-                borderRadius: pw.BorderRadius.circular(8),
+              borderRadius: pw.BorderRadius.circular(8),
               ),
               padding: const pw.EdgeInsets.all(10),
               child: pw.Column(
@@ -784,20 +774,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
 
       final colWidths = isJunior
           ? [44.0, 40.0, 202.0, 58.0, 58.0, 76.0, 138.0, 62.0, 118.0]
-          : [
-              40.0,
-              38.0,
-              174.0,
-              50.0,
-              52.0,
-              50.0,
-              52.0,
-              52.0,
-              48.0,
-              48.0,
-              58.0,
-              118.0
-            ];
+          : [40.0, 38.0, 174.0, 50.0, 52.0, 50.0, 52.0, 52.0, 48.0, 48.0, 58.0, 118.0];
 
       final topRibbon = await _paintBoxText(
         'একাডেমিক ফলাফল ও মেধা ক্রমপত্র — প্রিন্ট ও সংরক্ষণ কপি',
@@ -1081,7 +1058,7 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             pw.Container(
               decoration: pw.BoxDecoration(
                 border: pw.Border.all(color: PdfColors.teal800, width: 1.5),
-                borderRadius: pw.BorderRadius.circular(8),
+              borderRadius: pw.BorderRadius.circular(8),
               ),
               padding: const pw.EdgeInsets.all(10),
               child: pw.Column(
@@ -1894,28 +1871,6 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-            child: SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.teal.shade800,
-                  side: BorderSide(color: Colors.teal.shade700, width: 1.4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                ),
-                onPressed: _openDynamicTableScreen,
-                icon: const Icon(Icons.table_chart),
-                label: const Text(
-                  'ডাইনামিক টেবিল (PDF)',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-          ),
-          Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             child: SizedBox(
               width: double.infinity,
@@ -1965,6 +1920,3 @@ class _SchoolHomePageState extends State<SchoolHomePage> {
     );
   }
 }
-```[cite: 10, 12]
-
-আপনার প্রজেক্টে `lib/services/dynamic_table_pdf_service.dart` ফাইলটির কোড কপি করে দিলে ডাইনামিক টেবিলের PDF এক্সপোর্টও একদম যুক্ত হয়ে যাবে[cite: 9, 11]।
