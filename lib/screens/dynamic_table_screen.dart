@@ -11,10 +11,10 @@ class DynamicTableScreen extends StatefulWidget {
 class _DynamicTableScreenState extends State<DynamicTableScreen> {
   final _titleController = TextEditingController(text: 'সমন্বিত তথ্য তালিকা');
   final _subtitleController =
-      TextEditingController(text: 'প্রয়োজন অনুযায়ী কলাম ও রো যুক্ত করুন');
+      TextEditingController(text: 'প্রয়োজন অনুযায়ী কলাম ও রো যুক্ত করুন');
 
-  final List<String> _headers = ['নাম', 'পদবি/বিভাগ', 'মোবাইল', 'মন্তব্য'];
-  final List<List<String>> _rows = [
+  List<String> _headers = ['নাম', 'পদবি/বিভাগ', 'মোবাইল', 'মন্তব্য'];
+  List<List<String>> _rows = [
     ['মোঃ করিম', 'সহকারী শিক্ষক', '০১৭০০-০০০০০০', 'সম্পন্ন'],
     ['সালমা আক্তার', 'প্রধান শিক্ষক', '০১৮০০-০০০০০০', 'যাচাইকৃত'],
   ];
@@ -22,16 +22,6 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
   bool _landscape = true;
   bool _showSerial = true;
   bool _isExporting = false;
-
-  String _buildSafeFileBaseName() {
-    final raw = _titleController.text.trim();
-    final cleaned = raw
-        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
-        .replaceAll(RegExp(r'\s+'), '_')
-        .replaceAll(RegExp(r'_+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
-    return cleaned.isEmpty ? 'dynamic_table_report' : cleaned;
-  }
 
   void _addColumn() {
     setState(() {
@@ -69,11 +59,9 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
     setState(() => _isExporting = true);
     try {
       await DynamicTablePdfService.downloadOrSharePdf(
-        fileBaseName: _buildSafeFileBaseName(),
-        title: _titleController.text.trim().isEmpty
-            ? 'সমন্বিত তথ্য তালিকা'
-            : _titleController.text.trim(),
-        subtitle: _subtitleController.text.trim(),
+        fileBaseName: _titleController.text,
+        title: _titleController.text,
+        subtitle: _subtitleController.text,
         headers: _headers,
         rows: _rows,
         landscape: _landscape,
@@ -98,7 +86,7 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
         title: const Text('সুপার ডাইনামিক টেবিল → PDF'),
         actions: [
           IconButton(
-            tooltip: 'PDF ডাউনলোড/শেয়ার',
+            tooltip: 'PDF ডাউনলোড/শেয়ার',
             onPressed: _isExporting ? null : _exportPdf,
             icon: _isExporting
                 ? const SizedBox(
@@ -181,7 +169,7 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
                           label: SizedBox(
                             width: 140,
                             child: TextFormField(
-                              key: ValueKey('h_${c}_${_headers.length}'),
+                              key: ValueKey('h_$c'),
                               initialValue: _headers[c],
                               style: const TextStyle(color: Colors.white),
                               decoration: const InputDecoration(
@@ -204,11 +192,8 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
                                 SizedBox(
                                   width: 140,
                                   child: TextFormField(
-                                    key: ValueKey(
-                                      'cell_${r}_${c}_${_headers.length}_${_rows.length}',
-                                    ),
-                                    initialValue:
-                                        c < _rows[r].length ? _rows[r][c] : '',
+                                    key: ValueKey('cell_${r}_${c}_${_headers.length}'),
+                                    initialValue: c < _rows[r].length ? _rows[r][c] : '',
                                     decoration: const InputDecoration(
                                       isDense: true,
                                       border: InputBorder.none,
@@ -224,10 +209,8 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
                               ),
                             DataCell(
                               IconButton(
-                                icon: const Icon(Icons.delete_outline,
-                                    color: Colors.red),
-                                onPressed:
-                                    _rows.length > 1 ? () => _removeRow(r) : null,
+                                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                onPressed: _rows.length > 1 ? () => _removeRow(r) : null,
                               ),
                             ),
                           ],
@@ -243,9 +226,7 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
               child: FilledButton.icon(
                 onPressed: _isExporting ? null : _exportPdf,
                 icon: const Icon(Icons.download),
-                label: Text(
-                  _isExporting ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন',
-                ),
+                label: Text(_isExporting ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন'),
               ),
             ),
           ],
@@ -254,4 +235,3 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
     );
   }
 }
-
