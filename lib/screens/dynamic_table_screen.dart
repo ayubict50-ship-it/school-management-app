@@ -254,8 +254,4 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
     );
   }
 }
-```[cite: 9, 11]
 
-### যা এখনো নিশ্চিত করতে হবে
-* `lib/services/dynamic_table_pdf_service.dart` ফাইলের আসল কোডটা (যেখানে `DynamicTablePdfService.downloadOrSharePdf` সংজ্ঞায়িত আছে) রিপোজিটরিতে থাকতে হবে[cite: 9, 11]।
-* `lib/main.dart`-এ `builder: (_) => const DynamicTableScreen()` থাকলে সেটি `const` ছাড়া `DynamicTableScreen()` রাখুন[cite: 4, 10, 12]।
