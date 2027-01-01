@@ -23,6 +23,16 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
   bool _showSerial = true;
   bool _isExporting = false;
 
+  String _buildSafeFileBaseName() {
+    final raw = _titleController.text.trim();
+    final cleaned = raw
+        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
+        .replaceAll(RegExp(r'\s+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return cleaned.isEmpty ? 'dynamic_table_report' : cleaned;
+  }
+
   void _addColumn() {
     setState(() {
       _headers.add('কলাম ${_headers.length + 1}');
@@ -59,9 +69,11 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
     setState(() => _isExporting = true);
     try {
       await DynamicTablePdfService.downloadOrSharePdf(
-        fileBaseName: _titleController.text,
-        title: _titleController.text,
-        subtitle: _subtitleController.text,
+        fileBaseName: _buildSafeFileBaseName(),
+        title: _titleController.text.trim().isEmpty
+            ? 'সমন্বিত তথ্য তালিকা'
+            : _titleController.text.trim(),
+        subtitle: _subtitleController.text.trim(),
         headers: _headers,
         rows: _rows,
         landscape: _landscape,
@@ -242,3 +254,8 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
     );
   }
 }
+```[cite: 9, 11]
+
+### যা এখনো নিশ্চিত করতে হবে
+* `lib/services/dynamic_table_pdf_service.dart` ফাইলের আসল কোডটা (যেখানে `DynamicTablePdfService.downloadOrSharePdf` সংজ্ঞায়িত আছে) রিপোজিটরিতে থাকতে হবে[cite: 9, 11]।
+* `lib/main.dart`-এ `builder: (_) => const DynamicTableScreen()` থাকলে সেটি `const` ছাড়া `DynamicTableScreen()` রাখুন[cite: 4, 10, 12]।
