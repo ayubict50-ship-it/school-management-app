@@ -3129,6 +3129,17 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
       );
     }
 
+    // The original certification statement must remain before student details.
+    final certificationStatement = await _paintBoxText(
+      'প্রত্যয়ন করা যাচ্ছে যে,',
+      width: 805,
+      fontSize: 15,
+      isBold: true,
+      textColor: const ui.Color(0xFF111111),
+      hPad: 4,
+      vPad: 1,
+    );
+
     // Student and family details are arranged in two compact rows to save space.
     final studentNameCell = await _paintBoxText(
       'শিক্ষার্থীর নাম: ${record.studentName}',
@@ -3199,7 +3210,7 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
       ],
     );
     final classLine = await _paintBoxText(
-      'রোল: ${record.roll}                 সে এই বিদ্যালয়ে ${record.academicYear} ইং শিক্ষাবর্ষে ${record.className} শ্রেণিতে অধ্যয়ন করেছে। তার ${record.className} শ্রেণির',
+      'সে এই বিদ্যালয়ে ${record.academicYear} ইং শিক্ষাবর্ষে ${record.className} শ্রেণিতে অধ্যয়ন করেছে। তার ${record.className} শ্রেণির',
       width: 805,
       fontSize: 14.5,
       isBold: true,
@@ -3328,9 +3339,10 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                     ),
                   ),
                 ),
-              pw.Positioned(left: 70, top: 250, child: studentFatherRow),
-              pw.Positioned(left: 70, top: 281, child: motherDobRollRow),
-              pw.Positioned(left: 70, top: 312, child: classLine),
+              pw.Positioned(left: 70, top: 235, child: certificationStatement),
+              pw.Positioned(left: 70, top: 258, child: studentFatherRow),
+              pw.Positioned(left: 70, top: 287, child: motherDobRollRow),
+              pw.Positioned(left: 70, top: 316, child: classLine),
               pw.Positioned(left: 70, top: 374, child: evalLine),
               pw.Positioned(left: 70, top: 399, child: wishLine),
               pw.Positioned(left: 94, top: 430, child: leftSign),
