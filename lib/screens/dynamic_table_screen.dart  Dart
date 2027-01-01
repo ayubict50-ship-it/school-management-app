@@ -11,10 +11,10 @@ class DynamicTableScreen extends StatefulWidget {
 class _DynamicTableScreenState extends State<DynamicTableScreen> {
   final _titleController = TextEditingController(text: 'সমন্বিত তথ্য তালিকা');
   final _subtitleController =
-      TextEditingController(text: 'প্রয়োজন অনুযায়ী কলাম ও রো যুক্ত করুন');
+      TextEditingController(text: 'প্রয়োজন অনুযায়ী কলাম ও রো যুক্ত করুন');
 
-  List<String> _headers = ['নাম', 'পদবি/বিভাগ', 'মোবাইল', 'মন্তব্য'];
-  List<List<String>> _rows = [
+  final List<String> _headers = ['নাম', 'পদবি/বিভাগ', 'মোবাইল', 'মন্তব্য'];
+  final List<List<String>> _rows = [
     ['মোঃ করিম', 'সহকারী শিক্ষক', '০১৭০০-০০০০০০', 'সম্পন্ন'],
     ['সালমা আক্তার', 'প্রধান শিক্ষক', '০১৮০০-০০০০০০', 'যাচাইকৃত'],
   ];
@@ -86,7 +86,7 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
         title: const Text('সুপার ডাইনামিক টেবিল → PDF'),
         actions: [
           IconButton(
-            tooltip: 'PDF ডাউনলোড/শেয়ার',
+            tooltip: 'PDF ডাউনলোড/শেয়ার',
             onPressed: _isExporting ? null : _exportPdf,
             icon: _isExporting
                 ? const SizedBox(
@@ -169,7 +169,7 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
                           label: SizedBox(
                             width: 140,
                             child: TextFormField(
-                              key: ValueKey('h_$c'),
+                              key: ValueKey('h_${c}_${_headers.length}'),
                               initialValue: _headers[c],
                               style: const TextStyle(color: Colors.white),
                               decoration: const InputDecoration(
@@ -192,8 +192,11 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
                                 SizedBox(
                                   width: 140,
                                   child: TextFormField(
-                                    key: ValueKey('cell_${r}_${c}_${_headers.length}'),
-                                    initialValue: c < _rows[r].length ? _rows[r][c] : '',
+                                    key: ValueKey(
+                                      'cell_${r}_${c}_${_headers.length}_${_rows.length}',
+                                    ),
+                                    initialValue:
+                                        c < _rows[r].length ? _rows[r][c] : '',
                                     decoration: const InputDecoration(
                                       isDense: true,
                                       border: InputBorder.none,
@@ -209,8 +212,10 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
                               ),
                             DataCell(
                               IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                onPressed: _rows.length > 1 ? () => _removeRow(r) : null,
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.red),
+                                onPressed:
+                                    _rows.length > 1 ? () => _removeRow(r) : null,
                               ),
                             ),
                           ],
@@ -226,7 +231,9 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
               child: FilledButton.icon(
                 onPressed: _isExporting ? null : _exportPdf,
                 icon: const Icon(Icons.download),
-                label: Text(_isExporting ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন'),
+                label: Text(
+                  _isExporting ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন',
+                ),
               ),
             ),
           ],
