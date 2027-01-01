@@ -3129,20 +3129,31 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
       );
     }
 
-    final nameLine = await _paintBoxText(
-      'প্রত্যয়ন করা যাচ্ছে যে:  ${record.studentName}',
-      width: 805,
-      fontSize: 16,
+    // Student and family details are arranged in two compact rows to save space.
+    final studentNameCell = await _paintBoxText(
+      'শিক্ষার্থীর নাম: ${record.studentName}',
+      width: 402,
+      fontSize: 13.4,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
       drawBottomLine: true,
     );
-    final parentsLine = await _paintBoxText(
-      'পিতা: ${record.fatherName},  মাতা: ${record.motherName}',
-      width: 805,
-      fontSize: 15,
+    final fatherNameCell = await _paintBoxText(
+      'পিতার নাম: ${record.fatherName}',
+      width: 403,
+      fontSize: 13.4,
+      isBold: true,
+      textColor: const ui.Color(0xFF111111),
+      hPad: 4,
+      vPad: 2,
+      drawBottomLine: true,
+    );
+    final motherNameCell = await _paintBoxText(
+      'মাতার নাম: ${record.motherName}',
+      width: 300,
+      fontSize: 12.2,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
@@ -3152,15 +3163,40 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
     final dobWords = record.dateOfBirthWords.trim().isEmpty
         ? ''
         : ' (কথায়) ${record.dateOfBirthWords.trim()}';
-    final dobLine = await _paintBoxText(
+    final dobCell = await _paintBoxText(
       'জন্ম তারিখ: ${record.dateOfBirthDigits} খ্রি.$dobWords',
-      width: 805,
-      fontSize: 15,
+      width: 365,
+      fontSize: 11.8,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
       drawBottomLine: true,
+    );
+    final rollCell = await _paintBoxText(
+      'রোল: ${record.roll}',
+      width: 140,
+      fontSize: 12.2,
+      isBold: true,
+      textColor: const ui.Color(0xFF111111),
+      hPad: 4,
+      vPad: 2,
+      drawBottomLine: true,
+    );
+    final studentFatherRow = pw.Row(
+      mainAxisSize: pw.MainAxisSize.min,
+      children: [
+        pw.SizedBox(width: 402, child: studentNameCell),
+        pw.SizedBox(width: 403, child: fatherNameCell),
+      ],
+    );
+    final motherDobRollRow = pw.Row(
+      mainAxisSize: pw.MainAxisSize.min,
+      children: [
+        pw.SizedBox(width: 300, child: motherNameCell),
+        pw.SizedBox(width: 365, child: dobCell),
+        pw.SizedBox(width: 140, child: rollCell),
+      ],
     );
     final classLine = await _paintBoxText(
       'রোল: ${record.roll}                 সে এই বিদ্যালয়ে ${record.academicYear} ইং শিক্ষাবর্ষে ${record.className} শ্রেণিতে অধ্যয়ন করেছে। তার ${record.className} শ্রেণির',
@@ -3292,10 +3328,9 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                     ),
                   ),
                 ),
-              pw.Positioned(left: 70, top: 250, child: nameLine),
-              pw.Positioned(left: 70, top: 281, child: parentsLine),
-              pw.Positioned(left: 70, top: 312, child: dobLine),
-              pw.Positioned(left: 70, top: 343, child: classLine),
+              pw.Positioned(left: 70, top: 250, child: studentFatherRow),
+              pw.Positioned(left: 70, top: 281, child: motherDobRollRow),
+              pw.Positioned(left: 70, top: 312, child: classLine),
               pw.Positioned(left: 70, top: 374, child: evalLine),
               pw.Positioned(left: 70, top: 399, child: wishLine),
               pw.Positioned(left: 94, top: 430, child: leftSign),
