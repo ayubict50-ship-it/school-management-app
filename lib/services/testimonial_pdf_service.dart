@@ -3129,46 +3129,42 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
       );
     }
 
-    // The original certification statement must remain before student details.
+    // Keep the complete certification phrase and student name together on line 1.
+    // All identity rows use the same fixed height and vertical padding for even spacing.
     final certificationStatement = await _paintBoxText(
-      'প্রত্যয়ন করা যাচ্ছে যে,',
+      'প্রত্যয়ন করা যাচ্ছে যে, শিক্ষার্থীর নাম: ${record.studentName}',
       width: 805,
-      fontSize: 15,
+      fontSize: 13.4,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
-      vPad: 1,
+      vPad: 2,
+      fixedHeight: 22,
+      lineHeight: 1.15,
     );
 
-    // Student and family details are arranged in two compact rows to save space.
-    final studentNameCell = await _paintBoxText(
-      'শিক্ষার্থীর নাম: ${record.studentName}',
-      width: 402,
-      fontSize: 13.4,
-      isBold: true,
-      textColor: const ui.Color(0xFF111111),
-      hPad: 4,
-      vPad: 2,
-      drawBottomLine: true,
-    );
     final fatherNameCell = await _paintBoxText(
       'পিতার নাম: ${record.fatherName}',
-      width: 403,
-      fontSize: 13.4,
+      width: 402,
+      fontSize: 13.2,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
+      fixedHeight: 22,
+      lineHeight: 1.15,
       drawBottomLine: true,
     );
     final motherNameCell = await _paintBoxText(
       'মাতার নাম: ${record.motherName}',
-      width: 300,
-      fontSize: 12.2,
+      width: 403,
+      fontSize: 13.2,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
+      fixedHeight: 22,
+      lineHeight: 1.15,
       drawBottomLine: true,
     );
     final dobWords = record.dateOfBirthWords.trim().isEmpty
@@ -3176,67 +3172,76 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
         : ' (কথায়) ${record.dateOfBirthWords.trim()}';
     final dobCell = await _paintBoxText(
       'জন্ম তারিখ: ${record.dateOfBirthDigits} খ্রি.$dobWords',
-      width: 365,
-      fontSize: 11.8,
+      width: 600,
+      fontSize: 12.6,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
+      fixedHeight: 22,
+      lineHeight: 1.15,
       drawBottomLine: true,
     );
     final rollCell = await _paintBoxText(
       'রোল: ${record.roll}',
-      width: 140,
-      fontSize: 12.2,
+      width: 205,
+      fontSize: 12.6,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
+      fixedHeight: 22,
+      lineHeight: 1.15,
       drawBottomLine: true,
     );
-    final studentFatherRow = pw.Row(
+    final fatherMotherRow = pw.Row(
       mainAxisSize: pw.MainAxisSize.min,
       children: [
-        pw.SizedBox(width: 402, child: studentNameCell),
-        pw.SizedBox(width: 403, child: fatherNameCell),
+        pw.SizedBox(width: 402, child: fatherNameCell),
+        pw.SizedBox(width: 403, child: motherNameCell),
       ],
     );
-    final motherDobRollRow = pw.Row(
+    final dobRollRow = pw.Row(
       mainAxisSize: pw.MainAxisSize.min,
       children: [
-        pw.SizedBox(width: 300, child: motherNameCell),
-        pw.SizedBox(width: 365, child: dobCell),
-        pw.SizedBox(width: 140, child: rollCell),
+        pw.SizedBox(width: 600, child: dobCell),
+        pw.SizedBox(width: 205, child: rollCell),
       ],
     );
     final classLine = await _paintBoxText(
-      'সে এই বিদ্যালয়ে ${record.academicYear} ইং শিক্ষাবর্ষে ${record.className} শ্রেণিতে অধ্যয়ন করেছে। তার ${record.className} শ্রেণির',
+      'এই বিদ্যালয়ের বিগত ${record.academicYear} শিক্ষাবর্ষে ${record.className} শ্রেণিতে অধ্যয়ন করেছে।',
       width: 805,
-      fontSize: 14.5,
+      fontSize: 13.4,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
+      fixedHeight: 24,
+      lineHeight: 1.15,
       drawBottomLine: true,
     );
     final evalLine = await _paintBoxText(
       'প্রান্তিক মূল্যায়ন ${record.academicYear} এ অবস্থানগত মান:  ${record.attainmentLevel}',
       width: 805,
-      fontSize: 15,
+      fontSize: 13.4,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
+      fixedHeight: 24,
+      lineHeight: 1.15,
       drawBottomLine: true,
     );
     final wishLine = await _paintBoxText(
       'আমি তার উজ্জ্বল ভবিষ্যৎ ও সর্বাঙ্গীন মঙ্গল কামনা করছি।',
       width: 805,
-      fontSize: 14.5,
+      fontSize: 13.4,
       isBold: true,
       textColor: const ui.Color(0xFF111111),
       hPad: 4,
       vPad: 2,
+      fixedHeight: 24,
+      lineHeight: 1.15,
     );
 
     final leftSign = await _paintBoxText(
@@ -3268,6 +3273,20 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
       textColor: const ui.Color(0xFF111111),
       vPad: 1,
       lineHeight: 1.2,
+    );
+
+    final officialSealText = await _paintBoxText(
+      'অফিসিয়াল সিল',
+      width: 78,
+      fontSize: 10.5,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF1E3A5F),
+      hPad: 1,
+      vPad: 1,
+      fixedHeight: 22,
+      lineHeight: 1.1,
+      scale: 5,
     );
 
     doc.addPage(
@@ -3340,11 +3359,11 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                   ),
                 ),
               pw.Positioned(left: 70, top: 235, child: certificationStatement),
-              pw.Positioned(left: 70, top: 258, child: studentFatherRow),
-              pw.Positioned(left: 70, top: 287, child: motherDobRollRow),
-              pw.Positioned(left: 70, top: 316, child: classLine),
-              pw.Positioned(left: 70, top: 374, child: evalLine),
-              pw.Positioned(left: 70, top: 399, child: wishLine),
+              pw.Positioned(left: 70, top: 260, child: fatherMotherRow),
+              pw.Positioned(left: 70, top: 285, child: dobRollRow),
+              pw.Positioned(left: 70, top: 310, child: classLine),
+              pw.Positioned(left: 70, top: 335, child: evalLine),
+              pw.Positioned(left: 70, top: 360, child: wishLine),
               pw.Positioned(left: 94, top: 430, child: leftSign),
               pw.Positioned(
                 left: 432,
@@ -3353,20 +3372,16 @@ Xautc3IxmNbnwI4BA++IPw+ssti2/e1x04PgSmm6N1vLsU3nZxfPN1IvBr5HTeumZ4PvUY961KMe9ahH
                   width: 96,
                   height: 96,
                   child: pw.Container(
-                  decoration: pw.BoxDecoration(
-                    shape: pw.BoxShape.circle,
-                    border: pw.Border.all(
-                      color: PdfColor.fromHex('#1E3A5F'),
-                      width: 1.5,
+                    decoration: pw.BoxDecoration(
+                      shape: pw.BoxShape.circle,
+                      border: pw.Border.all(
+                        color: PdfColor.fromHex('#1E3A5F'),
+                        width: 1.5,
+                      ),
                     ),
-                  ),
-                  child: pw.Center(
-                    child: pw.Text(
-                      'অফিসিয়াল\nসিল',
-                      textAlign: pw.TextAlign.center,
-                      style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#1E3A5F')),
+                    child: pw.Center(
+                      child: officialSealText,
                     ),
-                  ),
                   ),
                 ),
               ),
