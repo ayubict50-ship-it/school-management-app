@@ -31,7 +31,7 @@ flutter:
     - assets/icon/app_icon.jpeg
     - assets/images/school_logo.png
     - assets/images/gov.png
-
+    - assets/headsign.jpg
 flutter_launcher_icons:
   android: true
   ios: false
