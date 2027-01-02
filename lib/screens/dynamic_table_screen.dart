@@ -252,4 +252,3 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
     );
   }
 }
-```[cite: 7]
