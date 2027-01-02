@@ -9,6 +9,15 @@ class DynamicTableScreen extends StatefulWidget {
 }
 
 class _DynamicTableScreenState extends State<DynamicTableScreen> {
+  final _schoolNameController = TextEditingController(
+    text: 'জামালপুর নগরপাড়া সরকারি প্রাথমিক বিদ্যালয়',
+  );
+  final _schoolAddressController = TextEditingController(
+    text: 'কালীগঞ্জ, গাজীপুর',
+  );
+  final _establishedController = TextEditingController(
+    text: 'স্থাপিত: ১৯৮৯',
+  );
   final _titleController = TextEditingController(text: 'সমন্বিত তথ্য তালিকা');
   final _subtitleController =
       TextEditingController(text: 'প্রয়োজন অনুযায়ী কলাম ও রো যুক্ত করুন');
@@ -60,6 +69,9 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
     try {
       await DynamicTablePdfService.downloadOrSharePdf(
         fileBaseName: _titleController.text,
+        schoolName: _schoolNameController.text,
+        schoolAddress: _schoolAddressController.text,
+        establishedText: _establishedController.text,
         title: _titleController.text,
         subtitle: _subtitleController.text,
         headers: _headers,
@@ -74,6 +86,9 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
 
   @override
   void dispose() {
+    _schoolNameController.dispose();
+    _schoolAddressController.dispose();
+    _establishedController.dispose();
     _titleController.dispose();
     _subtitleController.dispose();
     super.dispose();
@@ -107,6 +122,39 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
           padding: const EdgeInsets.all(12),
           child: Column(
             children: [
+              TextField(
+                controller: _schoolNameController,
+                decoration: const InputDecoration(
+                  labelText: 'স্কুলের নাম',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: _schoolAddressController,
+                      decoration: const InputDecoration(
+                        labelText: 'ঠিকানা',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _establishedController,
+                      decoration: const InputDecoration(
+                        labelText: 'স্থাপিত',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               TextField(
                 controller: _titleController,
                 decoration: const InputDecoration(
