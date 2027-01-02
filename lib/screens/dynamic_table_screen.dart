@@ -81,7 +81,11 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final isKeyboardOpen = bottomInset > 0;
+
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         title: const Text('সুপার ডাইনামিক টেবিল → PDF'),
         actions: [
@@ -98,140 +102,154 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            TextField(
-              controller: _titleController,
-              decoration: const InputDecoration(
-                labelText: 'টেবিলের শিরোনাম',
-                border: OutlineInputBorder(),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              TextField(
+                controller: _titleController,
+                decoration: const InputDecoration(
+                  labelText: 'টেবিলের শিরোনাম',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _subtitleController,
-              decoration: const InputDecoration(
-                labelText: 'সাব-টাইটেল / নোট',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _subtitleController,
+                decoration: const InputDecoration(
+                  labelText: 'সাব-টাইটেল / নোট',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _addColumn,
-                  icon: const Icon(Icons.view_column),
-                  label: const Text('+ কলাম'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _headers.length > 1 ? _removeColumn : null,
-                  icon: const Icon(Icons.remove),
-                  label: const Text('কলাম বাদ'),
-                ),
-                ElevatedButton.icon(
-                  onPressed: _addRow,
-                  icon: const Icon(Icons.add),
-                  label: const Text('+ রো'),
-                ),
-                FilterChip(
-                  label: const Text('Landscape PDF'),
-                  selected: _landscape,
-                  onSelected: (v) => setState(() => _landscape = v),
-                ),
-                FilterChip(
-                  label: const Text('ক্রমিক নং'),
-                  selected: _showSerial,
-                  onSelected: (v) => setState(() => _showSerial = v),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: _addColumn,
+                    icon: const Icon(Icons.view_column),
+                    label: const Text('+ কলাম'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _headers.length > 1 ? _removeColumn : null,
+                    icon: const Icon(Icons.remove),
+                    label: const Text('কলাম বাদ'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _addRow,
+                    icon: const Icon(Icons.add),
+                    label: const Text('+ রো'),
+                  ),
+                  FilterChip(
+                    label: const Text('Landscape PDF'),
+                    selected: _landscape,
+                    onSelected: (v) => setState(() => _landscape = v),
+                  ),
+                  FilterChip(
+                    label: const Text('ক্রমিক নং'),
+                    selected: _showSerial,
+                    onSelected: (v) => setState(() => _showSerial = v),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Expanded(
                 child: SingleChildScrollView(
-                  child: DataTable(
-                    headingRowColor:
-                        WidgetStateProperty.all(const Color(0xFF0B2545)),
-                    headingTextStyle: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    border: TableBorder.all(color: Colors.grey.shade300),
-                    columns: [
-                      if (_showSerial) const DataColumn(label: Text('#')),
-                      for (int c = 0; c < _headers.length; c++)
-                        DataColumn(
-                          label: SizedBox(
-                            width: 140,
-                            child: TextFormField(
-                              key: ValueKey('h_$c'),
-                              initialValue: _headers[c],
-                              style: const TextStyle(color: Colors.white),
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                border: InputBorder.none,
+                  scrollDirection: Axis.horizontal,
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.only(bottom: isKeyboardOpen ? 24 : 8),
+                    child: DataTable(
+                      headingRowColor:
+                          WidgetStateProperty.all(const Color(0xFF0B2545)),
+                      headingTextStyle: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      border: TableBorder.all(color: Colors.grey.shade300),
+                      columns: [
+                        if (_showSerial) const DataColumn(label: Text('#')),
+                        for (int c = 0; c < _headers.length; c++)
+                          DataColumn(
+                            label: SizedBox(
+                              width: 140,
+                              child: TextFormField(
+                                key: ValueKey('h_$c'),
+                                initialValue: _headers[c],
+                                style: const TextStyle(color: Colors.white),
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  border: InputBorder.none,
+                                ),
+                                onChanged: (val) => _headers[c] = val,
                               ),
-                              onChanged: (val) => _headers[c] = val,
                             ),
                           ),
-                        ),
-                      const DataColumn(label: Text('অ্যাকশন')),
-                    ],
-                    rows: [
-                      for (int r = 0; r < _rows.length; r++)
-                        DataRow(
-                          cells: [
-                            if (_showSerial) DataCell(Text('${r + 1}')),
-                            for (int c = 0; c < _headers.length; c++)
-                              DataCell(
-                                SizedBox(
-                                  width: 140,
-                                  child: TextFormField(
-                                    key: ValueKey('cell_${r}_${c}_${_headers.length}'),
-                                    initialValue: c < _rows[r].length ? _rows[r][c] : '',
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      border: InputBorder.none,
+                        const DataColumn(label: Text('অ্যাকশন')),
+                      ],
+                      rows: [
+                        for (int r = 0; r < _rows.length; r++)
+                          DataRow(
+                            cells: [
+                              if (_showSerial) DataCell(Text('${r + 1}')),
+                              for (int c = 0; c < _headers.length; c++)
+                                DataCell(
+                                  SizedBox(
+                                    width: 140,
+                                    child: TextFormField(
+                                      key: ValueKey('cell_${r}_$c'),
+                                      initialValue:
+                                          c < _rows[r].length ? _rows[r][c] : '',
+                                      decoration: const InputDecoration(
+                                        isDense: true,
+                                        border: InputBorder.none,
+                                      ),
+                                      onChanged: (val) {
+                                        while (_rows[r].length <= c) {
+                                          _rows[r].add('');
+                                        }
+                                        _rows[r][c] = val;
+                                      },
                                     ),
-                                    onChanged: (val) {
-                                      while (_rows[r].length <= c) {
-                                        _rows[r].add('');
-                                      }
-                                      _rows[r][c] = val;
-                                    },
                                   ),
                                 ),
+                              DataCell(
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.red,
+                                  ),
+                                  onPressed: _rows.length > 1
+                                      ? () => _removeRow(r)
+                                      : null,
+                                ),
                               ),
-                            DataCell(
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                onPressed: _rows.length > 1 ? () => _removeRow(r) : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _isExporting ? null : _exportPdf,
-                icon: const Icon(Icons.download),
-                label: Text(_isExporting ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন'),
-              ),
-            ),
-          ],
+              if (!isKeyboardOpen) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _isExporting ? null : _exportPdf,
+                    icon: const Icon(Icons.download),
+                    label: Text(
+                      _isExporting ? 'PDF তৈরি হচ্ছে...' : 'PDF ডাউনলোড করুন',
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
+```[cite: 7]
