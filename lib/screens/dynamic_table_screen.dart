@@ -18,6 +18,12 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
   final _establishedController = TextEditingController(
     text: 'স্থাপিত: ১৯৮৯',
   );
+  final _headTeacherTitleController = TextEditingController(
+    text: 'প্রধান শিক্ষক',
+  );
+  final _headTeacherSchoolController = TextEditingController(
+    text: 'জামালপুর নগরপাড়া সরকারি প্রাথমিক বিদ্যালয়, কালীগঞ্জ, গাজীপুর',
+  );
   final _titleController = TextEditingController(text: 'সমন্বিত তথ্য তালিকা');
   final _subtitleController =
       TextEditingController(text: 'প্রয়োজন অনুযায়ী কলাম ও রো যুক্ত করুন');
@@ -72,6 +78,8 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
         schoolName: _schoolNameController.text,
         schoolAddress: _schoolAddressController.text,
         establishedText: _establishedController.text,
+        headTeacherTitle: _headTeacherTitleController.text,
+        headTeacherSchool: _headTeacherSchoolController.text,
         title: _titleController.text,
         subtitle: _subtitleController.text,
         headers: _headers,
@@ -89,6 +97,8 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
     _schoolNameController.dispose();
     _schoolAddressController.dispose();
     _establishedController.dispose();
+    _headTeacherTitleController.dispose();
+    _headTeacherSchoolController.dispose();
     _titleController.dispose();
     _subtitleController.dispose();
     super.dispose();
@@ -169,6 +179,31 @@ class _DynamicTableScreenState extends State<DynamicTableScreen> {
                   labelText: 'সাব-টাইটেল / নোট',
                   border: OutlineInputBorder(),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _headTeacherTitleController,
+                      decoration: const InputDecoration(
+                        labelText: 'স্বাক্ষরের পদবি',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: _headTeacherSchoolController,
+                      decoration: const InputDecoration(
+                        labelText: 'স্বাক্ষরের নিচে বিদ্যালয়',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               Wrap(
