@@ -88,6 +88,9 @@ class DynamicTablePdfService {
     required String subtitle,
     required List<String> headers,
     required List<List<String>> rows,
+    String schoolName = 'জামালপুর নগরপাড়া সরকারি প্রাথমিক বিদ্যালয়',
+    String schoolAddress = 'কালীগঞ্জ, গাজীপুর',
+    String establishedText = 'স্থাপিত: ১৯৮৯',
     bool landscape = true,
     bool showSerial = true,
   }) async {
@@ -100,7 +103,8 @@ class DynamicTablePdfService {
 
     final pageFormat =
         landscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4;
-    final double usableWidth = pageFormat.availableWidth;
+    const double pageMargin = 16.0;
+    final double usableWidth = pageFormat.width - (pageMargin * 2);
     final int colCount = effectiveHeaders.length.clamp(1, 20);
     final double colWidth = usableWidth / colCount;
 
@@ -158,21 +162,50 @@ class DynamicTablePdfService {
       tableRows.add(pw.TableRow(children: cells));
     }
 
-    final titleWidget = await _paintCell(
-      title,
+    final schoolWidget = await _paintCell(
+      schoolName.trim().isEmpty
+          ? 'জামালপুর নগরপাড়া সরকারি প্রাথমিক বিদ্যালয়'
+          : schoolName.trim(),
       width: usableWidth,
-      fontSize: 15,
+      fontSize: 16.5,
       isBold: true,
       align: ui.TextAlign.center,
       textColor: const ui.Color(0xFF0B2545),
-      bgColor: const ui.Color(0xFFE2E8F0),
+      bgColor: const ui.Color(0xFFE0F2FE),
       vPad: 6,
+    );
+
+    final addressMeta = [
+      if (schoolAddress.trim().isNotEmpty) schoolAddress.trim(),
+      if (establishedText.trim().isNotEmpty) establishedText.trim(),
+    ].join('  •  ');
+
+    final addressWidget = await _paintCell(
+      addressMeta.isEmpty ? 'কালীগঞ্জ, গাজীপুর' : addressMeta,
+      width: usableWidth,
+      fontSize: 10.5,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF0F4C5C),
+      bgColor: const ui.Color(0xFFF0FDFA),
+      vPad: 3.5,
+    );
+
+    final titleWidget = await _paintCell(
+      title,
+      width: usableWidth,
+      fontSize: 13.5,
+      isBold: true,
+      align: ui.TextAlign.center,
+      textColor: const ui.Color(0xFF0F172A),
+      bgColor: const ui.Color(0xFFE2E8F0),
+      vPad: 5,
     );
 
     final subtitleWidget = await _paintCell(
       subtitle,
       width: usableWidth,
-      fontSize: 10,
+      fontSize: 9.8,
       isBold: false,
       align: ui.TextAlign.center,
       textColor: const ui.Color(0xFF334155),
@@ -183,10 +216,13 @@ class DynamicTablePdfService {
     doc.addPage(
       pw.MultiPage(
         pageFormat: pageFormat,
-        margin: const pw.EdgeInsets.all(16),
+        margin: const pw.EdgeInsets.all(pageMargin),
         build: (context) => [
+          schoolWidget,
+          addressWidget,
+          pw.SizedBox(height: 6),
           titleWidget,
-          pw.SizedBox(height: 4),
+          pw.SizedBox(height: 3),
           subtitleWidget,
           pw.SizedBox(height: 10),
           pw.Table(
